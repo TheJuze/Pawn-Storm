@@ -4,6 +4,29 @@ using System.Linq;
 
 namespace PawnStorm.Core
 {
+    /// <summary>What the mini-game showed, kept so the duel can be reopened from the history.</summary>
+    public sealed class DuelTrace
+    {
+        public string ResolverId;
+        public string ResolverName;
+        /// <summary>Human-readable result line, e.g. "🎲 3 и 5 → 5 vs 4".</summary>
+        public string Detail;
+        /// <summary>Dice: first attack die, second attack die, defence die (last round only). Null for other mini-games.</summary>
+        public int[] Rolls;
+        /// <summary>Die sizes that were rolled: attack, defence.</summary>
+        public int[] Sides;
+        /// <summary>The verdict came from the ledger (a takeback replayed the recorded result).</summary>
+        public bool Replayed;
+
+        /// <summary>Copy for a capture replayed from the ledger after a takeback: same dice, marked as a replay.</summary>
+        public DuelTrace AsReplay()
+        {
+            var c = (DuelTrace)MemberwiseClone();
+            c.Replayed = true;
+            return c;
+        }
+    }
+
     /// <summary>One <see cref="Match.Play"/> call: a move or one capture attempt.</summary>
     public sealed class PlyRecord
     {
@@ -12,9 +35,14 @@ namespace PawnStorm.Core
         public string San;
         /// <summary>Attack chance the players saw (the mini-game's effective chance).</summary>
         public float Chance;
+        /// <summary>Tie chance the players saw (both pieces die); 0 for mini-games without ties.</summary>
+        public float DrawChance;
+        public DuelOdds Odds => new DuelOdds(Chance, DrawChance);
         /// <summary>Defender promotion the owner chose (input to replay).</summary>
         public PieceType DefenderPromotionChoice;
         public string FenAfter;
+        /// <summary>Mini-game record for a duel, null otherwise.</summary>
+        public DuelTrace Trace;
 
         public string DuelMark => Core.San.DuelMark(Turn, Chance);
         /// <summary>"Nxe5 ✗43% ⇄f3".</summary>
@@ -61,7 +89,8 @@ namespace PawnStorm.Core
         }
 
         public PlyRecord Play(Move m, DuelVerdict verdict = DuelVerdict.Success, PieceType defenderPromotion = PieceType.Queen,
-                              float? effectiveChance = null, ClockSnapshot? clockBefore = null)
+                              float? effectiveChance = null, ClockSnapshot? clockBefore = null, float drawChance = 0f,
+                              DuelTrace trace = null)
         {
             Position before = Match.Position.Clone();
             string core = San.Core(before, m, Match.LegalMoves);
@@ -73,11 +102,13 @@ namespace PawnStorm.Core
                 Turn = t,
                 San = core + San.CheckSuffix(Match.Position, t.MoverSide, t.StatusAfter),
                 Chance = effectiveChance ?? (t.Duel?.Chance ?? 1f),
+                DrawChance = drawChance,
+                Trace = t.HadDuel ? trace : null,
                 DefenderPromotionChoice = defenderPromotion,
                 FenAfter = Fen.Write(Match.Position),
             };
 
-            if (t.HadDuel) Ledger.Record(before.Hash, m, t.Verdict, defenderPromotion, ply.Chance);
+            if (t.HadDuel) Ledger.Record(before.Hash, m, t.Verdict, defenderPromotion, ply.Chance, drawChance, ply.Trace);
 
             TurnRecord turn = _turns.Count > 0 && !_turns[_turns.Count - 1].Completed ? _turns[_turns.Count - 1] : null;
             if (turn == null)
@@ -138,14 +169,16 @@ namespace PawnStorm.Core
             public DuelVerdict Verdict;
             public PieceType DefenderPromotion;
             public float Chance;
+            public float DrawChance;
+            public DuelTrace Trace;
         }
 
         readonly Dictionary<(ulong, int, int, PieceType), Entry> _entries = new Dictionary<(ulong, int, int, PieceType), Entry>();
 
         public int Count => _entries.Count;
 
-        public void Record(ulong positionHash, Move m, DuelVerdict verdict, PieceType defenderPromotion, float chance) =>
-            _entries[(positionHash, m.From, m.To, m.Promotion)] = new Entry { Verdict = verdict, DefenderPromotion = defenderPromotion, Chance = chance };
+        public void Record(ulong positionHash, Move m, DuelVerdict verdict, PieceType defenderPromotion, float chance, float drawChance = 0f, DuelTrace trace = null) =>
+            _entries[(positionHash, m.From, m.To, m.Promotion)] = new Entry { Verdict = verdict, DefenderPromotion = defenderPromotion, Chance = chance, DrawChance = drawChance, Trace = trace };
 
         public bool TryGet(ulong positionHash, Move m, out Entry entry) =>
             _entries.TryGetValue((positionHash, m.From, m.To, m.Promotion), out entry);

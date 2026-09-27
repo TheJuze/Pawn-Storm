@@ -1,0 +1,104 @@
+using System.Globalization;
+using PawnStorm.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace PawnStorm.Game
+{
+    /// <summary>
+    /// Visual duel breakdown: piece icons, ⚡ underdog bonus, 🔰 defender bonus, 🛡 support, ⚔ pressure,
+    /// attack total in green, defence total in red, and an attack / tie / defence odds bar.
+    /// </summary>
+    public static class BreakdownView
+    {
+        public const string UnderdogIcon = "⚡";
+        public const string DefenderBonusIcon = "🔰";
+        public const string SupportIcon = "🛡";
+        public const string PressureIcon = "⚔";
+        public const string BlockedIcon = "⛔";
+        public const string WarningIcon = "⚠";
+
+        /// <param name="odds">Odds the players actually play with (the mini-game's).</param>
+        /// <param name="showOdds">False when the caller shows the odds its own way.</param>
+        public static VisualElement Build(GameAssets assets, DuelBreakdown b, Side attacker, DuelOdds odds, string mateWarning = null, bool showOdds = true)
+        {
+            VisualElement root = Ui.El("bd");
+            Side defender = attacker.Opponent();
+
+            if (b.IsAutoSuccess)
+            {
+                VisualElement row = Ui.El("bd-row", root);
+                Ui.PieceIcon(assets, b.AttackerType, attacker, "bd-piece", row);
+                Ui.Lbl("✓ берёт без дуэли — снимает шах", "bd-auto", row);
+                Ui.PieceIcon(assets, b.DefenderType, defender, "bd-piece", row);
+                return root;
+            }
+
+            VisualElement att = Ui.El("bd-row", root);
+            Ui.PieceIcon(assets, b.AttackerType, attacker, "bd-piece", att);
+            Ui.Lbl($"{PieceNames.Ru(b.AttackerType)} {F(b.AttackerBase)}", "bd-text", att);
+            if (b.Underdog > 0.001f) Term(att, "+", UnderdogIcon, F(b.Underdog), "дерзость", "bd-underdog");
+            Ui.Lbl("=", "bd-eq", att);
+            Ui.Lbl(F(b.Attack), "bd-total bd-attack", att);
+
+            VisualElement def = Ui.El("bd-row", root);
+            Ui.PieceIcon(assets, b.DefenderType, defender, "bd-piece", def);
+            Ui.Lbl($"{PieceNames.Ru(b.DefenderType)} {F(b.DefenderBase)}", "bd-text", def);
+            if (b.DefenderBonus > 0.001f) Term(def, "+", DefenderBonusIcon, F(b.DefenderBonus), "бонус", "bd-defender-bonus");
+            if (b.Support > 0.001f) Term(def, "+", SupportIcon, F(b.Support), $"защита ×{b.SupportCount}", "bd-support");
+            if (b.Pressure > 0.001f) Term(def, "−", PressureIcon, F(b.Pressure), $"давление ×{b.PressureCount}", "bd-pressure");
+            Ui.Lbl("=", "bd-eq", def);
+            Ui.Lbl(F(b.Defense), "bd-total bd-defense", def);
+
+            if (showOdds) root.Add(OddsBar(odds));
+
+            if (!string.IsNullOrEmpty(mateWarning))
+                Ui.Lbl($"{WarningIcon} {mateWarning}", "bd-warning", root);
+
+            return root;
+        }
+
+        /// <summary>Attack (green) / tie (grey, both die) / defence (red) bar with percentages.</summary>
+        public static VisualElement OddsBar(DuelOdds odds)
+        {
+            VisualElement bar = Ui.El("bd-bar");
+            Segment(bar, "bd-bar-attack", odds.Success, "атака");
+            Segment(bar, "bd-bar-tie", odds.Draw, "ничья");
+            Segment(bar, "bd-bar-defense", odds.Fail, "защита");
+            return bar;
+        }
+
+        static void Segment(VisualElement bar, string cls, float p, string caption)
+        {
+            if (p < 0.0005f) return;
+            VisualElement s = Ui.El(cls, bar);
+            s.style.flexGrow = p;
+            s.style.flexBasis = 0;
+            s.tooltip = $"{caption} {Pct(p)}";
+            if (p >= 0.3f) Ui.Lbl($"{caption} {Pct(p)}", "bd-bar-label", s);
+            else if (p >= 0.1f) Ui.Lbl(Pct(p), "bd-bar-label", s);
+        }
+
+        public static string Pct(float p) => Mathf.RoundToInt(p * 100f) + "%";
+
+        /// <summary>"⛔ Бить нельзя" card with the rule that blocks the capture.</summary>
+        public static VisualElement Blocked(string reason)
+        {
+            VisualElement root = Ui.El("bd");
+            Ui.Lbl($"{BlockedIcon} Бить нельзя", "bd-blocked-title", root);
+            Ui.Lbl(reason, "bd-blocked-text", root);
+            return root;
+        }
+
+        static void Term(VisualElement row, string sign, string icon, string value, string caption, string cls)
+        {
+            VisualElement t = Ui.El("bd-term " + cls, row);
+            Ui.Lbl(sign, "bd-sign", t);
+            Ui.Lbl(icon, "bd-icon", t);
+            Ui.Lbl(value, "bd-value", t);
+            Ui.Lbl(caption, "bd-caption", t);
+        }
+
+        static string F(float v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+}

@@ -68,7 +68,7 @@ namespace PawnStorm.Core.Tests
         public void Notation_SuccessMark_UsesBreakdownChanceByDefault()
         {
             var g = New(KnightPawn);
-            Assert.AreEqual("Nxd5 ✓67%", Play(g, "e3d5").Notation);
+            Assert.AreEqual("Nxd5 ✓57%", Play(g, "e3d5").Notation);
         }
 
         [Test]

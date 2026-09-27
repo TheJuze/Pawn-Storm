@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using PawnStorm.Core;
@@ -6,7 +7,7 @@ using UnityEngine.UIElements;
 
 namespace PawnStorm.Game
 {
-    /// <summary>Shared pieces of every mini-game screen: header, status line, result, "pass the device".</summary>
+    /// <summary>Shared pieces of every mini-game screen: header with the visual breakdown, withdraw, result, "pass the device".</summary>
     public static class DuelUi
     {
         public sealed class Frame
@@ -14,33 +15,89 @@ namespace PawnStorm.Game
             public VisualElement Panel;
             public VisualElement Body;
             public Label Status;
+            /// <summary>"Отменить атаку": visible while a human attacker has not committed yet.</summary>
+            public Button Withdraw;
+            /// <summary>× in the corner: the same withdrawal.</summary>
+            public Button Close;
         }
 
-        public static Frame Build(DuelContext ctx, string gameName, string rules)
+        /// <param name="showOdds">False when the mini-game shows the odds itself (the dice legend).</param>
+        public static Frame Build(DuelContext ctx, string gameName, string rules, bool showOdds = true)
         {
             var f = new Frame { Panel = Ui.El("duel-panel", ctx.Root) };
+            f.Close = Ui.Btn("×", ctx.RequestWithdraw, "duel-close", f.Panel);
+            f.Close.tooltip = "Отменить атаку (Esc)";
             Ui.Lbl($"Дуэль · {gameName}", "duel-title", f.Panel);
-            VisualElement vs = Ui.El("duel-vs", f.Panel);
-            Ui.PieceIcon(ctx.Assets, ctx.Request.Attacker.Type, ctx.Attacker, "duel-piece", vs);
-            Ui.Lbl("⚔", "duel-vs-mark", vs);
-            Ui.PieceIcon(ctx.Assets, ctx.Request.Defender.Type, ctx.Defender, "duel-piece", vs);
-            Ui.Lbl(ctx.Breakdown.ToString(), "duel-breakdown", f.Panel);
-            if (Mathf.Abs(ctx.Chance - ctx.Breakdown.Chance) > 0.0005f)
-                Ui.Lbl($"В этой мини-игре шанс атаки: {Pct(ctx.Chance)}", "duel-breakdown", f.Panel);
+            f.Panel.Add(BreakdownView.Build(ctx.Assets, ctx.Breakdown, ctx.Attacker, ctx.Odds, showOdds: showOdds));
             if (!string.IsNullOrEmpty(rules)) Ui.Lbl(rules, "duel-rules", f.Panel);
             f.Body = Ui.El("duel-body", f.Panel);
             f.Status = Ui.Lbl("", "duel-status", f.Panel);
+            f.Withdraw = Ui.Btn("Отменить атаку (Esc)", ctx.RequestWithdraw, "btn duel-withdraw", f.Panel);
+            f.Withdraw.style.display = ctx.CanWithdraw ? DisplayStyle.Flex : DisplayStyle.None;
+            f.Close.style.display = f.Withdraw.style.display;
             return f;
         }
 
         public static string Pct(float p) => Mathf.RoundToInt(p * 100f) + "%";
 
-        public static async Task<DuelOutcome> Finish(DuelContext ctx, Frame f, bool win)
+        /// <summary>
+        /// Waits for the attacker's commitment (<paramref name="commit"/>) or a withdrawal, whichever comes first.
+        /// Returns false if the attacker withdrew. After a commitment withdrawing is no longer possible.
+        /// </summary>
+        public static async Task<bool> CommitOrWithdraw(DuelContext ctx, Frame f, Func<CancellationToken, Task> commit)
         {
-            f.Status.text = win ? "Атака удалась!" : "Атака отбита!";
-            f.Status.AddToClassList(win ? "win" : "lose");
-            await Ui.Delay(1.1f * ctx.Speed, ctx.Cancellation);
-            return new DuelOutcome(win ? DuelVerdict.Success : DuelVerdict.Fail);
+            using (var cts = CancellationTokenSource.CreateLinkedTokenSource(ctx.Cancellation))
+            {
+                Task done = commit(cts.Token);
+                Task first = await Task.WhenAny(done, ctx.Withdrawn);
+                cts.Cancel(); // detach whichever lost
+                Committed(f);
+                if (first == done)
+                {
+                    await done; // surfaces cancellation of the whole duel
+                    return true;
+                }
+                ctx.Cancellation.ThrowIfCancellationRequested();
+                return false;
+            }
+        }
+
+        /// <summary>Same, for a commitment that yields a value (a picked cell or card).</summary>
+        public static async Task<(bool committed, int value)> CommitOrWithdrawPick(DuelContext ctx, Frame f, Func<CancellationToken, Task<int>> commit)
+        {
+            int value = -1;
+            bool ok = await CommitOrWithdraw(ctx, f, async t => { value = await commit(t); });
+            return (ok, value);
+        }
+
+        public static void Committed(Frame f)
+        {
+            f.Withdraw.style.display = DisplayStyle.None;
+            f.Close.style.display = DisplayStyle.None;
+        }
+
+        /// <summary>How long the result stays on screen before the board shows it.</summary>
+        public const float ResultPause = 2.4f;
+
+        public static Task<DuelOutcome> Finish(DuelContext ctx, Frame f, bool win) =>
+            Finish(ctx, f, win ? DuelVerdict.Success : DuelVerdict.Fail);
+
+        /// <param name="detail">Optional line above the verdict, e.g. the dice rolled.</param>
+        public static async Task<DuelOutcome> Finish(DuelContext ctx, Frame f, DuelVerdict verdict, string detail = null)
+        {
+            Committed(f);
+            bool win = verdict == DuelVerdict.Success;
+            string head = verdict == DuelVerdict.Draw ? "Ничья — обе фигуры погибли!" : win ? "Атака удалась!" : "Атака отбита!";
+            f.Status.text = string.IsNullOrEmpty(detail) ? head : detail + "\n" + head;
+            if (detail != null) ctx.Request.Trace.Detail = detail;
+            if (verdict == DuelVerdict.Draw) f.Status.AddToClassList("tie");
+            else
+            {
+                bool playerWon = ctx.AttackerIsHuman || !ctx.DefenderIsHuman ? win : !win;
+                f.Status.AddToClassList(playerWon ? "win" : "lose");
+            }
+            await Ui.Delay(ResultPause * ctx.Speed, ctx.Cancellation);
+            return new DuelOutcome(verdict);
         }
 
         /// <summary>Full-screen "pass the device" cover between two humans' secret choices on one device.</summary>
@@ -56,7 +113,7 @@ namespace PawnStorm.Game
         }
 
         /// <summary>Completes with the index of the element clicked (elements must be pickable).</summary>
-        public static Task<int> WaitPick(VisualElement[] items, CancellationToken ct, System.Func<int, bool> allowed = null)
+        public static Task<int> WaitPick(VisualElement[] items, CancellationToken ct, Func<int, bool> allowed = null)
         {
             var tcs = new TaskCompletionSource<int>();
             var handlers = new EventCallback<PointerDownEvent>[items.Length];

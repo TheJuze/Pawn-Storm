@@ -62,12 +62,13 @@ namespace PawnStorm.Core
             return Attacks.InCheck(after, opp) ? "+" : "";
         }
 
-        /// <summary>Duel mark for one attempt, e.g. "✓43%", "✗43% ⇄f3", "✗43% ⇄a1=N". Empty when no duel was fought.</summary>
+        /// <summary>Duel mark for one attempt, e.g. "✓43%", "✗43% ⇄f3", "✗43% ⇄a1=N", "½43% ††" (tie, both died). Empty when no duel was fought.</summary>
         public static string DuelMark(TurnResult t, float chance)
         {
             if (!t.HadDuel) return "";
             int pct = (int)System.Math.Round(chance * 100f);
             if (t.Verdict == DuelVerdict.Success) return $"✓{pct}%";
+            if (t.Verdict == DuelVerdict.Draw) return $"½{pct}% ††";
             string tail = t.Failure.Result switch
             {
                 FailResult.DefenderTookSquare => "⇄" + Squares.Name(t.Failure.DefenderTo)

@@ -68,13 +68,16 @@ namespace PawnStorm.Core
 
         static void Fill(DuelBreakdown b, float a, float d, float support, float pressure, RuleSet r)
         {
-            float attack = a < d ? a + r.UnderdogK * (d - a) : a;
-            float defense = Math.Max(0f, d + support - pressure);
+            float underdog = a < d ? r.UnderdogK * (d - a) : 0f;
+            float attack = a + underdog;
+            float defense = Math.Max(0f, d + r.DefenderBonus + support - pressure);
             float raw = (attack + 1f) / (attack + defense + 2f);
-            b.Underdog = attack - a;
+            b.Underdog = underdog;
+            b.DefenderBonus = r.DefenderBonus;
             b.Attack = attack;
             b.Defense = defense;
             b.RawChance = raw;
+            b.MinChance = r.MinChance;
             b.Chance = Clamp(raw, r.MinChance);
         }
 

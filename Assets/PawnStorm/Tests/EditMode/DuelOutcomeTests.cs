@@ -210,5 +210,57 @@ namespace PawnStorm.Core.Tests
             m.Play(M(m, "e1d1"));
             Assert.AreEqual(31, m.Position.HalfmoveClock);
         }
+
+        const string KnightPawnMore = "4k3/p7/8/3p4/8/4N3/P7/4K3 w - - 0 1";
+
+        [Test]
+        public void Draw_BothPiecesDie_TurnPasses()
+        {
+            var m = NewMatch(KnightPawnMore);
+            var t = m.Play(M(m, "e3d5"), DuelVerdict.Draw);
+            Assert.AreEqual(DuelVerdict.Draw, t.Verdict);
+            Assert.AreEqual(FailResult.BothDestroyed, t.Failure.Result);
+            Assert.IsTrue(At(m, "e3").IsNone);
+            Assert.IsTrue(At(m, "d5").IsNone);
+            Assert.IsTrue(t.TurnPassed);
+            Assert.AreEqual(Side.Black, m.Position.SideToMove);
+            Assert.AreEqual(0, m.Position.HalfmoveClock);
+        }
+
+        [Test]
+        public void Draw_KingNeverDies_TreatedAsFailedAttack()
+        {
+            var m = NewMatch("4k3/p7/8/8/8/8/4p3/4K3 w - - 0 1"); // e2 pawn gives no check: a real duel
+            var t = m.Play(M(m, "e1e2"), DuelVerdict.Draw);
+            Assert.AreEqual(DuelVerdict.Fail, t.Verdict);
+            Assert.AreEqual(FailResult.KingBounced, t.Failure.Result);
+            Assert.IsTrue(At(m, "e1").Is(Side.White, PieceType.King));
+        }
+
+        [Test]
+        public void Draw_NotationMaterialAndPgn()
+        {
+            var g = new GameRecord(new RuleSet(), Fen.Parse(KnightPawnMore));
+            PlyRecord p = g.Play(g.Match.LegalMoves.Single(x => x.ToUci() == "e3d5"), DuelVerdict.Draw, PieceType.Queen, 0.75f, null, 1f / 6f);
+            Assert.AreEqual("Nxd5 ½75% ††", p.Notation);
+            CollectionAssert.AreEquivalent(new[] { PieceType.Pawn }, MaterialBalance.CapturedBy(g.Turns, Side.White));
+            CollectionAssert.AreEquivalent(new[] { PieceType.Knight }, MaterialBalance.CapturedBy(g.Turns, Side.Black));
+            StringAssert.Contains("tie, both-die", Pgn.DuelComment(p));
+            Assert.AreEqual(1f / 6f, p.Odds.Draw, 1e-6f);
+        }
+
+        // Rook e4 shields its king from the e8 rook; a tie removes it together with the knight.
+        const string TieOpensFile = "k3r3/4n3/8/8/4R3/8/8/4K3 w - - 0 1";
+
+        [Test]
+        public void ForbidCheck_TieThatExposesKing_IllegalOnlyWhenTiesPossible()
+        {
+            var dice = new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.ForbidCheck };
+            var wheel = new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.ForbidCheck, MiniGameId = WheelResolver.IdValue };
+            Assert.IsFalse(NewMatch(TieOpensFile, dice).LegalMoves.Any(x => x.ToUci() == "e4e7"));
+            Assert.IsTrue(NewMatch(TieOpensFile, wheel).LegalMoves.Any(x => x.ToUci() == "e4e7"));
+            StringAssert.Contains("ничьей", LegalityExplainer.WhyIllegal(Fen.Parse(TieOpensFile),
+                new Move(Squares.Parse("e4"), Squares.Parse("e7"), MoveFlags.Capture), dice));
+        }
     }
 }

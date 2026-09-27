@@ -35,11 +35,12 @@ namespace PawnStorm.Game
                 ctx.Request.SetActor(ctx.Attacker);
                 f.Status.text = $"{attacker}: крутите колесо!";
                 Button spin = Ui.Btn("Крутить", null, "btn primary duel-roll", f.Panel);
-                await Ui.WaitClick(spin, ct);
+                if (!await DuelUi.CommitOrWithdraw(ctx, f, t => Ui.WaitClick(spin, t))) return DuelOutcome.Withdrawn;
                 spin.SetEnabled(false);
             }
             else
             {
+                DuelUi.Committed(f);
                 f.Status.text = $"{attacker} крутят колесо…";
                 await Ui.Delay(0.4f * ctx.Speed, ct);
             }
@@ -61,7 +62,8 @@ namespace PawnStorm.Game
             }
             wheel.style.rotate = new Rotate(new Angle(target, AngleUnit.Degree));
 
-            return await DuelUi.Finish(ctx, f, WheelResolver.Resolve(u, p) == DuelVerdict.Success);
+            DuelVerdict wheelVerdict = WheelResolver.Resolve(u, p);
+            return await DuelUi.Finish(ctx, f, wheelVerdict, $"Стрелка остановилась на {Mathf.RoundToInt(u * 100f)}% (сектор атаки 0–{Mathf.RoundToInt(p * 100f)}%)");
         }
 
         static void Draw(MeshGenerationContext mgc, Rect rect, float p)

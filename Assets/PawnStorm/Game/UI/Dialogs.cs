@@ -11,7 +11,7 @@ namespace PawnStorm.Game
     {
         readonly VisualElement _layer;
         readonly GameAssets _assets;
-        readonly Label _tooltip;
+        readonly VisualElement _tooltip;
         readonly Label _toast;
         float _toastUntil;
 
@@ -19,7 +19,7 @@ namespace PawnStorm.Game
         {
             _layer = layer;
             _assets = assets;
-            _tooltip = Ui.Lbl("", "tooltip", layer);
+            _tooltip = Ui.El("tooltip", layer);
             _tooltip.pickingMode = PickingMode.Ignore;
             _tooltip.style.display = DisplayStyle.None;
             _toast = Ui.Lbl("", "toast", layer);
@@ -95,14 +95,65 @@ namespace PawnStorm.Game
         public void ShowTooltip(string text, Vector2 panelPos)
         {
             if (string.IsNullOrEmpty(text)) { HideTooltip(); return; }
-            _tooltip.text = text;
+            ShowTooltip(new Label(text), panelPos);
+        }
+
+        /// <summary>Shows any content next to the pointer, flipped left/up near the right/bottom edge.</summary>
+        public void ShowTooltip(VisualElement content, Vector2 panelPos)
+        {
+            if (content == null) { HideTooltip(); return; }
+            _tooltip.Clear();
+            _tooltip.Add(content);
             _tooltip.style.display = DisplayStyle.Flex;
-            _tooltip.style.left = panelPos.x + 16;
-            _tooltip.style.top = panelPos.y + 16;
+            Rect area = _layer.layout;
+            bool leftSide = !float.IsNaN(area.width) && panelPos.x > area.width * 0.55f;
+            bool above = !float.IsNaN(area.height) && panelPos.y > area.height * 0.6f;
+            _tooltip.style.left = leftSide ? StyleKeyword.Auto : (StyleLength)(panelPos.x + 16);
+            _tooltip.style.right = leftSide ? (StyleLength)(area.width - panelPos.x + 16) : StyleKeyword.Auto;
+            _tooltip.style.top = above ? StyleKeyword.Auto : (StyleLength)(panelPos.y + 16);
+            _tooltip.style.bottom = above ? (StyleLength)(area.height - panelPos.y + 16) : StyleKeyword.Auto;
             _tooltip.BringToFront();
         }
 
         public void HideTooltip() => _tooltip.style.display = DisplayStyle.None;
+
+        System.Action _closeTop;
+
+        /// <summary>
+        /// Shows <paramref name="panel"/> as a modal with a × in its corner; closes on ×, a click outside it or
+        /// <see cref="CloseTop"/> (Esc).
+        /// </summary>
+        public async Task ShowPanel(VisualElement panel, CancellationToken ct = default)
+        {
+            HideTooltip();
+            VisualElement veil = Ui.El("modal-veil", _layer);
+            veil.Add(panel);
+            var tcs = new TaskCompletionSource<bool>();
+            Button close = Ui.Btn("×", () => tcs.TrySetResult(true), "duel-close", panel);
+            close.tooltip = "Закрыть (Esc)";
+            veil.RegisterCallback<PointerDownEvent>(e => { if (e.target == veil) tcs.TrySetResult(true); });
+            System.Action previous = _closeTop;
+            _closeTop = () => tcs.TrySetResult(true);
+            OpenCount++;
+            using (ct.Register(() => tcs.TrySetResult(false)))
+            {
+                try { await tcs.Task; }
+                finally
+                {
+                    OpenCount--;
+                    _closeTop = previous;
+                    veil.RemoveFromHierarchy();
+                }
+            }
+        }
+
+        /// <summary>Closes the topmost panel opened with <see cref="ShowPanel"/>; false if there is none.</summary>
+        public bool CloseTop()
+        {
+            if (_closeTop == null) return false;
+            _closeTop();
+            return true;
+        }
 
         public void Tick()
         {

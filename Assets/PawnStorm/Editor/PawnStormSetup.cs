@@ -123,7 +123,7 @@ namespace PawnStorm.EditorTools
         }
 
         static readonly string TextCharacters = BuildTextCharacters();
-        const string SymbolCharacters = "✓✗⇄↩†⚕⚔▼⏮◀▶⏭↶✖½⚑≡∞…×−→←·—–«»№🗡🛡";
+        const string SymbolCharacters = "✓✗⇄↩†⚕⚔⚡⛔⚠▼⏮◀▶⏭↶✖½⚑≡∞…×−→←·—–«»№≤🗡🛡";
 
         static string BuildTextCharacters()
         {

@@ -76,11 +76,17 @@
 .square.dark { background-color: var(--dark); }
 .square.last-move { background-color: rgba(205, 210, 106, 0.8); }
 .square.dark.last-move { background-color: rgba(170, 162, 58, 0.9); }
-.square.selected { background-color: rgba(20, 85, 30, 0.6); }
+.square.selected { background-color: rgba(20, 85, 30, 0.5); }
 .square.hovered { border-width: 3px; border-color: rgba(255, 255, 255, 0.45); }
 .square.in-check { background-color: rgba(230, 40, 40, 0.75); }
-.square.target-capture { border-width: 5px; border-color: rgba(20, 85, 30, 0.65); border-radius: 50%; }
-.square.target { background-color: rgba(20, 85, 30, 0.35); }
+.hint { position: absolute; display: none; left: 36%; top: 36%; width: 28%; height: 28%; border-radius: 50%; background-color: rgba(20, 85, 30, 0.5); }
+.square.target .hint { display: flex; }
+.square.target.hovered { background-color: rgba(20, 85, 30, 0.3); }
+.square.target-capture .hint, .square.target-blocked .hint, .square.target-risky .hint {
+    display: flex; left: 2%; top: 2%; width: 96%; height: 96%;
+    background-color: rgba(0, 0, 0, 0); border-width: 6px; border-color: rgba(20, 85, 30, 0.6);
+}
+.square.target-capture.hovered { background-color: rgba(20, 85, 30, 0.3); }
 
 .piece {
     position: absolute;
@@ -302,3 +308,111 @@
 .app .unity-toggle__checkmark { background-color: #1e1d1b; border-color: #6a6764; }
 .settings-buttons .btn { font-size: 20px; padding: 10px 28px; }
 .app .unity-toggle__checkmark { -unity-background-image-tint-color: #9ac56a; }
+
+/* forbidden capture target: red ring */
+.square.target-blocked .hint { border-color: rgba(214, 48, 49, 0.85); }
+
+/* visual duel breakdown (tooltips and duel headers) */
+.bd { min-width: 380px; }
+.bd-row { flex-direction: row; align-items: center; flex-wrap: wrap; margin: 2px 0; }
+.bd-piece { width: 34px; height: 34px; -unity-background-scale-mode: scale-to-fit; margin-right: 6px; }
+.bd-text { font-size: 17px; color: var(--text-strong); margin-right: 6px; }
+.bd-term { flex-direction: row; align-items: center; border-radius: 4px; padding: 1px 6px; margin-right: 6px; }
+.bd-sign { font-size: 17px; margin-right: 2px; }
+.bd-icon { font-size: 17px; margin-right: 2px; }
+.bd-value { font-size: 17px; -unity-font-style: bold; margin-right: 4px; }
+.bd-caption { font-size: 12px; color: #aaa; }
+.bd-underdog { background-color: rgba(229, 192, 123, 0.18); color: #f0c35a; }
+.bd-defender-bonus { background-color: rgba(143, 193, 255, 0.15); color: #8fc1ff; }
+.bd-support { background-color: rgba(143, 193, 255, 0.15); color: #8fc1ff; }
+.bd-pressure { background-color: rgba(154, 197, 106, 0.15); color: #9ac56a; }
+.bd-eq { font-size: 17px; margin: 0 6px; }
+.bd-total { font-size: 20px; -unity-font-style: bold; color: white; border-radius: 4px; padding: 0 10px; }
+.bd-attack { background-color: #4f7f23; }
+.bd-defense { background-color: #8a2d2d; }
+.bd-bar { flex-direction: row; height: 24px; border-radius: 4px; overflow: hidden; margin-top: 6px; background-color: #8a2d2d; }
+.bd-bar-attack { background-color: #4f7f23; justify-content: center; }
+.bd-bar-defense { flex-grow: 1; justify-content: center; }
+.bd-bar-label { color: white; font-size: 14px; -unity-font-style: bold; -unity-text-align: middle-center; }
+.bd-note { font-size: 13px; color: #aaa; margin-top: 4px; white-space: normal; }
+.bd-auto { font-size: 17px; color: #9ac56a; margin: 0 8px; }
+.bd-blocked-title { font-size: 18px; color: #ff6b6b; -unity-font-style: bold; }
+.bd-blocked-text { font-size: 15px; white-space: normal; max-width: 460px; color: var(--text-strong); }
+.tooltip-stack { }
+.tooltip-heading { font-size: 17px; -unity-font-style: bold; color: #e5c07b; margin-top: 4px; }
+.tooltip-result { font-size: 14px; white-space: normal; max-width: 480px; margin-bottom: 4px; }
+.tooltip-result.win { color: #9ac56a; }
+.tooltip-result.lose { color: #ff6b6b; }
+.duel-panel .bd { align-self: center; margin-bottom: 8px; }
+.duel-withdraw { margin-top: 6px; }
+
+/* percentile dice */
+.dice-legend { flex-direction: row; justify-content: center; margin-bottom: 10px; }
+.dice-chip { font-size: 16px; color: white; border-radius: 4px; padding: 3px 10px; margin: 0 4px; }
+.dice-chip.attack { background-color: #4f7f23; }
+.dice-chip.defense { background-color: #8a2d2d; }
+.dice-chip.tie { background-color: #4a4a4a; }
+.dice-row { flex-direction: row; align-items: center; justify-content: center; }
+.die {
+    width: 96px; height: 96px; margin: 0 8px;
+    background-color: #e8e6e3; color: #1e1d1b;
+    border-radius: 14px; border-width: 3px; border-color: #bbb;
+    font-size: 44px; -unity-font-style: bold; -unity-text-align: middle-center;
+}
+.die.attack { background-color: #cfe8b5; border-color: #4f7f23; }
+.die.defense { background-color: #f1c4c4; border-color: #8a2d2d; }
+.die.tie { background-color: #d9d9d9; border-color: #777777; }
+.dice-eq { font-size: 40px; margin: 0 12px; }
+.dice-total { font-size: 52px; -unity-font-style: bold; min-width: 110px; -unity-text-align: middle-center; color: var(--text-strong); }
+.dice-total.attack { color: #9ac56a; }
+.dice-total.defense { color: #ff6b6b; }
+
+/* allowed capture whose failed duel could mate you */
+.square.target-risky .hint { border-color: rgba(255, 165, 0, 0.9); }
+.bd-warning { color: #ffb347; font-size: 15px; white-space: normal; max-width: 460px; margin-top: 6px; -unity-font-style: bold; }
+
+/* ---------- odds, dice, effects ---------- */
+.bd-bar-tie { background-color: #5a5a5a; justify-content: center; }
+.bd-bar-attack, .bd-bar-tie, .bd-bar-defense { overflow: hidden; }
+.duel-status.tie { color: #d0d0d0; }
+.tooltip-result.tie { color: #d0d0d0; }
+
+.duel-panel { position: relative; }
+.duel-close {
+    position: absolute; top: 8px; right: 8px; width: 36px; height: 36px;
+    margin: 0; padding: 0; border-width: 0; border-radius: 18px;
+    background-color: rgba(255, 255, 255, 0.08); color: var(--text-strong);
+    font-size: 26px; -unity-text-align: middle-center;
+}
+.duel-close:hover { background-color: rgba(214, 48, 49, 0.8); color: white; }
+
+.die-view { align-items: center; margin: 0 10px; }
+.die-face { width: 110px; height: 110px; align-items: center; justify-content: center; }
+.die-value { font-size: 40px; -unity-font-style: bold; color: #1e1d1b; -unity-text-align: middle-center; }
+.die-caption { font-size: 15px; color: var(--text); margin-top: 4px; -unity-font-style: bold; }
+.die-view.loser { opacity: 0.6; }
+
+.odds-badge {
+    position: absolute; top: 2px; right: 2px;
+    padding: 0 4px; border-radius: 4px;
+    font-size: 13px; -unity-font-style: bold; color: white;
+    background-color: rgba(0, 0, 0, 0.72); border-width: 1px; border-color: rgba(255, 255, 255, 0.35);
+}
+.odds-badge.good { background-color: rgba(58, 110, 24, 0.92); }
+.odds-badge.even { background-color: rgba(150, 110, 20, 0.92); }
+.odds-badge.bad { background-color: rgba(140, 35, 35, 0.92); }
+
+.square.no-moves { background-color: rgba(120, 120, 120, 0.55); }
+
+.puff { position: absolute; width: 12.5%; height: 12.5%; align-items: center; justify-content: center; }
+.puff-ghost { position: absolute; left: 0; top: 0; right: 0; bottom: 0; -unity-background-scale-mode: scale-to-fit; }
+.puff-dot {
+    position: absolute; left: 40%; top: 40%; width: 20%; height: 20%;
+    border-radius: 50%; background-color: rgba(235, 235, 235, 0.9);
+}
+.dice-pair { flex-direction: row; }
+.dice-note { font-size: 14px; color: #e5c07b; -unity-text-align: middle-center; margin-bottom: 6px; white-space: normal; }
+.info-open-duel { margin-top: 6px; align-self: flex-start; }
+.duel-replay-move { font-size: 18px; color: var(--text); -unity-text-align: middle-center; margin-bottom: 8px; }
+.duel-replay-detail { font-size: 18px; color: var(--text-strong); -unity-text-align: middle-center; margin-top: 10px; }
+.duel-panel .duel-status { white-space: normal; }

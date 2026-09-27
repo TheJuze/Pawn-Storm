@@ -29,8 +29,10 @@ namespace PawnStorm.Core
         public Piece Defender;
         public DuelBreakdown Breakdown;
         public IDuelResolver Resolver;
-        /// <summary>Chance shown to the players and used by the mini-game.</summary>
-        public float EffectiveChance;
+        /// <summary>Exact odds of this mini-game for this duel (shown to the players).</summary>
+        public DuelOdds Odds;
+        /// <summary>Attack success chance (= Odds.Success).</summary>
+        public float EffectiveChance => Odds.Success;
         public PlayerKind AttackerKind;
         public PlayerKind DefenderKind;
         public IRandom Random;
@@ -38,6 +40,8 @@ namespace PawnStorm.Core
         public bool HideSeekAutoPlaceForHuman;
         /// <summary>Both sides are humans on one device (hide-and-seek shows a "pass the device" screen).</summary>
         public bool SameDevice;
+        /// <summary>Filled by the session (resolver) and the mini-game (rolls, detail line); stored in the history.</summary>
+        public DuelTrace Trace = new DuelTrace();
         /// <summary>The mini-game reports whose choice it is waiting for (null = nobody); drives ClockDuringDuel.ActorPays.</summary>
         public Action<Side?> SetActor;
     }
@@ -48,7 +52,11 @@ namespace PawnStorm.Core
     /// </summary>
     public interface IDuelInteraction
     {
-        Task<DuelVerdict> ResolveDuelAsync(DuelRequest request, CancellationToken ct);
+        /// <summary>
+        /// Plays the duel. Returns null when the (human) attacker withdrew before anything was decided:
+        /// the capture is then not played and the attacker may choose another move.
+        /// </summary>
+        Task<DuelVerdict?> ResolveDuelAsync(DuelRequest request, CancellationToken ct);
 
         /// <summary>A failed attack promotes the defender's pawn on <paramref name="square"/>; its owner picks the piece.</summary>
         Task<PieceType> ChooseDefenderPromotionAsync(Side owner, int square, CancellationToken ct);
@@ -87,8 +95,8 @@ namespace PawnStorm.Core
         bool CanMove(Side side);
         /// <summary>Plays a legal move, running a duel if needed. Returns false if the move was rejected or became stale.</summary>
         Task<bool> SubmitMove(Move move);
-        /// <summary>Attack chance the UI shows for a capture (mini-game effective chance when known).</summary>
-        float PreviewChance(Move capture);
+        /// <summary>Odds the UI shows for a capture (the configured mini-game's, averaged in random mode).</summary>
+        DuelOdds PreviewOdds(Move capture);
 
         bool CanOfferDraw(Side side);
         void OfferDraw(Side side);

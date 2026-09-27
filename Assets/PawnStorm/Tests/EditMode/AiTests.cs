@@ -145,15 +145,20 @@ namespace PawnStorm.Core.Tests
         }
 
         [Test]
-        public void EffectiveChance_FollowsMiniGame()
+        public void Odds_FollowMiniGame()
         {
             var resolvers = new IDuelResolver[] { new InstantResolver(), new CardsResolver() };
-            var cards = VsAISession.EffectiveChanceFor(new RuleSet { MiniGameId = CardsResolver.IdValue }, resolvers);
-            Assert.AreEqual(0.45f, cards(0.426f), 1e-6f);
-            var random = VsAISession.EffectiveChanceFor(new RuleSet { MiniGameMode = MiniGameMode.RandomEachDuel }, resolvers);
-            Assert.AreEqual((0.426f + 0.45f) / 2f, random(0.426f), 1e-6f);
-            var instant = VsAISession.EffectiveChanceFor(new RuleSet(), resolvers);
-            Assert.AreEqual(0.426f, instant(0.426f), 1e-6f);
+            var b = DuelMath.FromValues(9, 9, 0, 0, new RuleSet { DefenderBonus = 0f }); // chance 0.5, dice 2×d10 vs d10
+            b.AttackerType = PieceType.Queen;
+            var cards = VsAISession.OddsFor(new RuleSet { MiniGameId = CardsResolver.IdValue }, resolvers)(b);
+            Assert.AreEqual(0.5f, cards.Success, 1e-6f);
+            Assert.AreEqual(0f, cards.Draw);
+            var instant = VsAISession.OddsFor(new RuleSet(), resolvers)(b);
+            Assert.AreEqual(0.615f, instant.Success, 1e-6f); // best of two d10 vs d10
+            Assert.AreEqual(0.10f, instant.Draw, 1e-6f);
+            var random = VsAISession.OddsFor(new RuleSet { MiniGameMode = MiniGameMode.RandomEachDuel }, resolvers)(b);
+            Assert.AreEqual((0.615f + 0.5f) / 2f, random.Success, 1e-6f);
+            Assert.AreEqual(0.05f, random.Draw, 1e-6f);
         }
 
         [Test]

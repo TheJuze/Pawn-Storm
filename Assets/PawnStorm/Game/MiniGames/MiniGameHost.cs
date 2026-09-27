@@ -8,7 +8,7 @@ namespace PawnStorm.Game
 {
     /// <summary>
     /// <see cref="IDuelInteraction"/> for this device: spawns the mini-game prefab for the chosen resolver,
-    /// lets it run in an overlay layer and hands the verdict back to the session.
+    /// lets it run in an overlay layer and hands the verdict (or a withdrawal) back to the session.
     /// </summary>
     public sealed class MiniGameHost : IDuelInteraction
     {
@@ -17,6 +17,7 @@ namespace PawnStorm.Game
         readonly VisualElement _overlay;
         readonly Transform _parent;
         readonly Dialogs _dialogs;
+        DuelContext _current;
 
         public MiniGameHost(GameAssets assets, VisualElement overlay, Transform parent, Dialogs dialogs)
         {
@@ -27,31 +28,33 @@ namespace PawnStorm.Game
             _dialogs = dialogs;
         }
 
-        public async Task<DuelVerdict> ResolveDuelAsync(DuelRequest request, CancellationToken ct)
+        public bool DuelOpen => _current != null;
+
+        /// <summary>Esc: the attacker calls the attack off (ignored once committed or for an AI attacker).</summary>
+        public void RequestWithdraw() => _current?.RequestWithdraw();
+
+        public async Task<DuelVerdict?> ResolveDuelAsync(DuelRequest request, CancellationToken ct)
         {
             GameObject prefab = _registry != null ? _registry.PrefabFor(request.Resolver.Id) : null;
             if (prefab == null)
             {
                 Debug.LogWarning($"No mini-game prefab for '{request.Resolver.Id}', rolling instantly.");
-                return InstantResolver.Roll(request.EffectiveChance, request.Random);
+                return InstantResolver.Roll(request.Breakdown, request.Random);
             }
 
             GameObject instance = Object.Instantiate(prefab, _parent);
             VisualElement layer = Ui.El("minigame-layer", _overlay);
+            var ctx = new DuelContext { Request = request, Root = layer, Assets = _assets, Cancellation = ct };
+            _current = ctx;
             try
             {
                 var game = instance.GetComponent<IDuelMiniGame>();
-                DuelOutcome outcome = await game.Play(new DuelContext
-                {
-                    Request = request,
-                    Root = layer,
-                    Assets = _assets,
-                    Cancellation = ct,
-                });
+                DuelOutcome outcome = await game.Play(ctx);
                 return outcome.Verdict;
             }
             finally
             {
+                if (_current == ctx) _current = null;
                 layer.RemoveFromHierarchy();
                 if (instance != null) Object.Destroy(instance);
             }

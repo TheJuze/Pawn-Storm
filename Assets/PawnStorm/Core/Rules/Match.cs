@@ -75,10 +75,18 @@ namespace PawnStorm.Core
         /// <summary>Breakdown for a capture by the side to move (also for hover previews of pseudo-legal captures).</summary>
         public DuelBreakdown Preview(Move m) => DuelMath.Compute(_pos, m, Rules);
 
+        /// <summary>
+        /// Under RiskyCapturePolicy.WarnMate: text for the "you would be mated if this fails" warning, else null.
+        /// </summary>
+        public string MateWarning(Move m) =>
+            Rules.RiskyCapturePolicy == RiskyCapturePolicy.WarnMate && IsLegal(m)
+                ? LegalityExplainer.MateWarning(_pos, m, Rules, _excluded)
+                : null;
+
         public bool DefenderWouldPromote(Move m) => NeedsDuel(m) && DuelApplier.DefenderWouldPromote(_pos, m, Rules);
 
         /// <summary>
-        /// Plays a legal move. For captures that need a duel, <paramref name="verdict"/> is the mini-game result;
+        /// Plays a legal move. For captures that need a duel, <paramref name="verdict"/> is the mini-game result (Draw: both pieces die);
         /// otherwise it is ignored. <paramref name="defenderPromotion"/> is the defender owner's choice when a failed
         /// attack promotes their pawn (special case 2).
         /// </summary>
@@ -102,11 +110,20 @@ namespace PawnStorm.Core
                 t.HadDuel = !t.Duel.IsAutoSuccess;
             }
             t.Verdict = t.HadDuel ? verdict : DuelVerdict.Success;
+            if (t.Verdict == DuelVerdict.Draw && t.Mover.Type == PieceType.King) t.Verdict = DuelVerdict.Fail; // a king never dies
 
             if (t.Verdict == DuelVerdict.Success)
             {
                 _pos.MakeMove(m);
                 t.TurnPassed = true;
+            }
+            else if (t.Verdict == DuelVerdict.Draw)
+            {
+                // Both pieces die. Still in check under MustMoveAgain: the same side tries again.
+                t.Failure = DuelApplier.ApplyDraw(_pos, m, passTurn: false);
+                bool retry = Status.InCheck && Rules.CheckEscapeRule == CheckEscapeRule.MustMoveAgain && Attacks.InCheck(_pos, t.MoverSide);
+                if (!retry) _pos.PassTurn();
+                t.TurnPassed = !retry;
             }
             else
             {

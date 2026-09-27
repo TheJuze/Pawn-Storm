@@ -36,30 +36,16 @@ namespace PawnStorm.Core
         {
             _human = humanSide;
             _ai = humanSide.Opponent();
-            _player = new AiPlayer(rules, Math.Max(1, Math.Min(3, level)), new SeededRandom(unchecked((ulong)random.NextInt(int.MaxValue))),
-                                   EffectiveChanceFor(rules, Resolvers));
+            _player = new AiPlayer(Rules, Math.Max(1, Math.Min(3, level)), new SeededRandom(unchecked((ulong)random.NextInt(int.MaxValue))),
+                                   OddsFor(Rules, Resolvers));
             _minThinkMs = minThinkMs;
         }
 
         static string AiName(int level) => $"ИИ · уровень {level}";
 
-        /// <summary>
-        /// The chance duels are really played with: the configured mini-game's effective chance, or in
-        /// RandomEachDuel mode the average over all mini-games (each is picked with equal probability).
-        /// </summary>
-        public static Func<float, float> EffectiveChanceFor(RuleSet rules, IReadOnlyList<IDuelResolver> resolvers)
-        {
-            if (resolvers == null || resolvers.Count == 0) return p => p;
-            if (rules.MiniGameMode == MiniGameMode.RandomEachDuel)
-                return p =>
-                {
-                    float sum = 0f;
-                    foreach (IDuelResolver r in resolvers) sum += r.EffectiveChance(p);
-                    return sum / resolvers.Count;
-                };
-            IDuelResolver chosen = DuelResolvers.Preferred(rules, resolvers) ?? resolvers[0];
-            return chosen.EffectiveChance;
-        }
+        /// <summary>Odds duels are really played with: the configured mini-game's, or the average in RandomEachDuel mode.</summary>
+        public static Func<DuelBreakdown, DuelOdds> OddsFor(RuleSet rules, IReadOnlyList<IDuelResolver> resolvers) =>
+            b => DuelResolvers.Expected(rules, resolvers, b);
 
         protected override void OnPositionReady()
         {

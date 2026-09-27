@@ -91,6 +91,7 @@ namespace PawnStorm.Core
             if (!t.HadDuel) return null;
             int pct = (int)Math.Round(ply.Chance * 100f);
             if (t.Verdict == DuelVerdict.Success) return $"duel: {pct}% success";
+            if (t.Verdict == DuelVerdict.Draw) return $"duel: {pct}% tie, both-die";
 
             string outcome = t.Failure.Result switch
             {

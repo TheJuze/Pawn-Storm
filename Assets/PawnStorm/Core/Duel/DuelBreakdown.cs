@@ -14,15 +14,17 @@ namespace PawnStorm.Core
         public float AttackerBase;
         /// <summary>d: defender power after wounds.</summary>
         public float DefenderBase;
-        /// <summary>A − a.</summary>
+        /// <summary>Underdog bonus UnderdogK·(d − a) when a &lt; d.</summary>
         public float Underdog;
+        /// <summary>Flat bonus every defending piece gets (RuleSet.DefenderBonus).</summary>
+        public float DefenderBonus;
         public int SupportCount;
         /// <summary>Added to d, already capped.</summary>
         public float Support;
         public int PressureCount;
         /// <summary>Subtracted from D, already capped.</summary>
         public float Pressure;
-        /// <summary>A.</summary>
+        /// <summary>A = a + underdog.</summary>
         public float Attack;
         /// <summary>D, never below 0.</summary>
         public float Defense;
@@ -30,6 +32,8 @@ namespace PawnStorm.Core
         public float RawChance;
         /// <summary>Final attack success chance; 1 for an automatic success.</summary>
         public float Chance;
+        /// <summary>MinChance of the rules it was computed with (mini-games apply the same floor).</summary>
+        public float MinChance;
         /// <summary>No duel: the capture takes the checking piece (CheckEscapeRule.AutoSuccess) or duels are off.</summary>
         public bool IsAutoSuccess;
 
@@ -45,6 +49,7 @@ namespace PawnStorm.Core
             att += $" → {F(Attack)}";
 
             string def = $"{PieceNames.Ru(DefenderType)} {F(DefenderBase)}";
+            if (DefenderBonus > 0f) def += $" + бонус {F(DefenderBonus)}";
             if (Support > 0f) def += $" + защита {F(Support)}";
             if (Pressure > 0f) def += $" − давление {F(Pressure)}";
             def += $" → {F(Defense)}";

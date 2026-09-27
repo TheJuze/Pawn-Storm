@@ -1,6 +1,7 @@
 namespace PawnStorm.Core
 {
-    public enum DuelVerdict : byte { Success, Fail }
+    /// <summary>Draw = a tie that kills both the attacker and the defender (mini-games that can tie).</summary>
+    public enum DuelVerdict : byte { Success, Fail, Draw }
 
     /// <summary>What actually happened on a failed attack, after special cases.</summary>
     public enum FailResult : byte
@@ -16,6 +17,8 @@ namespace PawnStorm.Core
         AttackerDied,
         /// <summary>Wounded outcome. <see cref="FailureReport.WoundApplied"/> is false if the attacker was already at power 1.</summary>
         AttackerWounded,
+        /// <summary>Tie (DuelVerdict.Draw): attacker and defender both died.</summary>
+        BothDestroyed,
     }
 
     public struct FailureReport
@@ -92,6 +95,20 @@ namespace PawnStorm.Core
             pos.EpSquare = Squares.None;
             if (passTurn) pos.PassTurn();
             return report;
+        }
+
+        /// <summary>
+        /// Mutates <paramref name="pos"/> into the position after capture <paramref name="m"/> ended in a tie: both pieces
+        /// are removed. Resets the 50-move counter and en passant like any capture attempt.
+        /// </summary>
+        public static FailureReport ApplyDraw(Position pos, Move m, bool passTurn)
+        {
+            pos.Remove(m.VictimSquare);
+            pos.Remove(m.From);
+            pos.HalfmoveClock = 0;
+            pos.EpSquare = Squares.None;
+            if (passTurn) pos.PassTurn();
+            return new FailureReport { Result = FailResult.BothDestroyed, DefenderTo = Squares.None };
         }
 
         /// <summary>Would a failure of <paramref name="m"/> promote the defending pawn (so its owner must choose a piece)?</summary>

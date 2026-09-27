@@ -17,6 +17,8 @@ namespace PawnStorm.Core
         public string Id => IdValue;
         public string DisplayName => "Прятки";
 
+        public DuelOdds Odds(DuelBreakdown b) => b.IsAutoSuccess ? DuelOdds.Certain : DuelOdds.Binary(EffectiveChance(b.Chance));
+
         public float EffectiveChance(float attackerChance)
         {
             var (cells, hides) = Layout(attackerChance);
@@ -73,6 +75,7 @@ namespace PawnStorm.Core
         public const string IdValue = "wheel";
         public string Id => IdValue;
         public string DisplayName => "Колесо";
+        public DuelOdds Odds(DuelBreakdown b) => b.IsAutoSuccess ? DuelOdds.Certain : DuelOdds.Binary(EffectiveChance(b.Chance));
         public float EffectiveChance(float attackerChance) => attackerChance;
 
         /// <summary>Where the pointer stops, as a fraction of the circle measured from the start of the attack sector.</summary>
@@ -93,6 +96,7 @@ namespace PawnStorm.Core
 
         public string Id => IdValue;
         public string DisplayName => "Карты";
+        public DuelOdds Odds(DuelBreakdown b) => b.IsAutoSuccess ? DuelOdds.Certain : DuelOdds.Binary(EffectiveChance(b.Chance));
         public float EffectiveChance(float attackerChance) => Swords(attackerChance) / (float)DeckSize;
 
         public static int Swords(float attackerChance) =>

@@ -32,6 +32,17 @@ namespace PawnStorm.Game
             bool manual = ctx.DefenderIsHuman && !ctx.Request.HideSeekAutoPlaceForHuman;
             if (manual)
             {
+                if (ctx.AttackerIsHuman)
+                {
+                    // The defender is about to invest effort: the attacker confirms the attack first.
+                    ctx.Request.SetActor(ctx.Attacker);
+                    f.Status.text = $"{attacker}: атаковать?";
+                    Button go = Ui.Btn("Атаковать", null, "btn primary duel-roll", f.Panel);
+                    bool committed = await DuelUi.CommitOrWithdraw(ctx, f, t => Ui.WaitClick(go, t));
+                    go.RemoveFromHierarchy();
+                    if (!committed) return DuelOutcome.Withdrawn;
+                }
+                else DuelUi.Committed(f);
                 if (ctx.Request.SameDevice && ctx.AttackerIsHuman)
                     await DuelUi.PassDevice(ctx, ctx.Defender, $"выберите {k} укрытий");
                 ctx.Request.SetActor(ctx.Defender);
@@ -55,11 +66,21 @@ namespace PawnStorm.Game
                 ctx.Request.SetActor(ctx.Attacker);
                 f.Status.text = $"{attacker}: откройте одну клетку";
                 foreach (var c in cells) c.AddToClassList("pickable");
-                pick = await DuelUi.WaitPick(cells, ct);
+                if (manual)
+                {
+                    pick = await DuelUi.WaitPick(cells, ct); // already committed before the defender hid
+                }
+                else
+                {
+                    var (committed, chosen) = await DuelUi.CommitOrWithdrawPick(ctx, f, t => DuelUi.WaitPick(cells, t));
+                    if (!committed) return DuelOutcome.Withdrawn;
+                    pick = chosen;
+                }
                 foreach (var c in cells) c.RemoveFromClassList("pickable");
             }
             else
             {
+                DuelUi.Committed(f);
                 f.Status.text = $"{attacker} выбирают…";
                 await Ui.Delay(0.6f * ctx.Speed, ct);
                 pick = HideSeekResolver.RandomPick(n, ctx.Random);
@@ -74,7 +95,8 @@ namespace PawnStorm.Game
                 cells[h].AddToClassList("hide");
                 Ui.PieceIcon(ctx.Assets, ctx.Request.Defender.Type, ctx.Defender, "hs-icon", cells[h]);
             }
-            return await DuelUi.Finish(ctx, f, HideSeekResolver.Resolve(hides, pick) == DuelVerdict.Success);
+            DuelVerdict hsVerdict = HideSeekResolver.Resolve(hides, pick);
+            return await DuelUi.Finish(ctx, f, hsVerdict, $"Открыта клетка {pick + 1} из {n}: {(hides.Contains(pick) ? "там защитник" : "пусто")}");
         }
 
         static async Task<HashSet<int>> PickHides(DuelContext ctx, DuelUi.Frame f, VisualElement[] cells, int k)

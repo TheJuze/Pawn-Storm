@@ -76,6 +76,7 @@ namespace PawnStorm.Game
 
             Section("Шанс дуэли");
             FloatRow("Дерзость (UnderdogK, 0…1)", () => r.UnderdogK, v => r.UnderdogK = v);
+            FloatRow("Бонус защищающейся фигуры", () => r.DefenderBonus, v => r.DefenderBonus = v);
             EnumRow("Режим поддержки", () => r.SupportMode, v => r.SupportMode = v,
                 (SupportMode.Flat, "Фиксированно за фигуру"), (SupportMode.Proportional, "Пропорционально силе"));
             FloatRow("Защита за фигуру (Flat)", () => r.DefenderSupportPerPiece, v => r.DefenderSupportPerPiece = v);
@@ -92,8 +93,10 @@ namespace PawnStorm.Game
                 (FailedAttackOutcome.Bounce, "Отскок"),
                 (FailedAttackOutcome.AttackerDies, "Атакующий погибает"),
                 (FailedAttackOutcome.Wounded, "Атакующий ранен (−1 сила)"));
-            EnumRow("Рискованное взятие (провал ставит своего короля под шах)", () => r.RiskyCapturePolicy, v => r.RiskyCapturePolicy = v,
-                (RiskyCapturePolicy.Forbid, "Запрещено"), (RiskyCapturePolicy.Allow, "Разрешено"));
+            EnumRow("Рискованное взятие (что может случиться с вашим королём при провале)", () => r.RiskyCapturePolicy, v => r.RiskyCapturePolicy = v,
+                (RiskyCapturePolicy.WarnMate, "Разрешено, но предупреждать о мате"),
+                (RiskyCapturePolicy.ForbidCheck, "Нельзя даже шах (строго)"),
+                (RiskyCapturePolicy.Allow, "Разрешено без предупреждений"));
             EnumRow("Взятие шахующей фигуры", () => r.CheckEscapeRule, v => r.CheckEscapeRule = v,
                 (CheckEscapeRule.AutoSuccess, "Без дуэли (автоуспех)"), (CheckEscapeRule.MustMoveAgain, "Дуэль; при провале ходить ещё раз"));
 

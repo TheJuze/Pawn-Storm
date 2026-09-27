@@ -29,6 +29,8 @@ namespace PawnStorm.Game
         public RuleSet Rules = new RuleSet();
         public Side HumanSide = Side.White;
         public int AiLevel = 2;
+        /// <summary>Optional start position (FEN); null = standard start.</summary>
+        public string StartFen;
     }
 
     /// <summary>
@@ -44,13 +46,14 @@ namespace PawnStorm.Game
         readonly GameConfig _config;
         readonly IGameSession _s;
         readonly Dialogs _dialogs;
+        readonly MiniGameHost _host;
         readonly CancellationTokenSource _life = new CancellationTokenSource();
 
         readonly BoardView _board;
         readonly PlayerPanel _top, _bottom;
         readonly MoveListView _moves;
         readonly Label _infoTurn, _infoCheck, _infoDuel, _infoHover;
-        readonly Button _takeback, _abort, _draw, _resign;
+        readonly Button _takeback, _abort, _draw, _resign, _openDuel;
 
         bool _flipped;
         int _view = Live;
@@ -111,25 +114,31 @@ namespace PawnStorm.Game
 
             _bottom = new PlayerPanel(_assets);
             side.Add(_bottom);
+            foreach (PlayerPanel p in new[] { _top, _bottom })
+            {
+                p.Advantage.RegisterCallback<PointerEnterEvent>(e => _dialogs.ShowTooltip(MaterialHint(), e.position));
+                p.Advantage.RegisterCallback<PointerLeaveEvent>(_ => _dialogs.HideTooltip());
+            }
 
             VisualElement info = Ui.El("info-box", side);
             _infoTurn = Ui.Lbl("", "info-turn", info);
             _infoCheck = Ui.Lbl("", "info-check", info);
             _infoDuel = Ui.Lbl("", "info-duel", info);
+            _openDuel = Ui.Btn("⚔ Открыть дуэль", OpenShownDuel, "btn info-open-duel", info);
             _infoHover = Ui.Lbl("", "info-hover", info);
 
             VisualElement overlay = Ui.El("overlay", Root);
             overlay.pickingMode = PickingMode.Ignore;
             _dialogs = new Dialogs(overlay, _assets);
-            var host = new MiniGameHost(_assets, overlay, app.transform, _dialogs);
+            _host = new MiniGameHost(_assets, overlay, app.transform, _dialogs);
 
-            _s = CreateSession(config, host);
+            _s = CreateSession(config, _host);
             _s.Changed += Refresh;
             _s.Notice += OnNotice;
 
             _board.SquareClicked += OnSquareClicked;
             _board.SquareHovered += OnSquareHovered;
-            _moves.TurnClicked += i => SetView(i);
+            _moves.TurnClicked += OnTurnClicked;
             _moves.TurnHovered += OnTurnHovered;
 
             Refresh();
@@ -142,9 +151,11 @@ namespace PawnStorm.Game
             var random = new SeededRandom((ulong)DateTime.Now.Ticks);
             var time = new StopwatchTimeSource();
             if (c.Mode == GameMode.VsAI)
-                return new VsAISession(c.Rules, c.TimeControl, time, random, host, c.HumanSide, c.AiLevel, resolvers);
-            return new LocalHotSeatSession(c.Rules, c.TimeControl, time, random, host, resolvers);
+                return new VsAISession(c.Rules, c.TimeControl, time, random, host, c.HumanSide, c.AiLevel, resolvers, start: Start(c));
+            return new LocalHotSeatSession(c.Rules, c.TimeControl, time, random, host, resolvers, start: Start(c));
         }
+
+        static Position Start(GameConfig c) => string.IsNullOrEmpty(c.StartFen) ? null : Fen.Parse(c.StartFen);
 
         void OnNotice(string message) => _dialogs.Toast(message);
 
@@ -186,12 +197,28 @@ namespace PawnStorm.Game
                 _board.Mark(last.Move.From, "last-move");
                 _board.Mark(last.Move.To, "last-move");
             }
-            if (Attacks.InCheck(shown, shown.SideToMove)) _board.Mark(shown.KingSquare(shown.SideToMove), "in-check");
+            // Both kings: a failed attack can leave the attacker's own king in check while the opponent moves.
+            foreach (Side s in new[] { Side.White, Side.Black })
+                if (shown.KingSquare(s) >= 0 && Attacks.InCheck(shown, s)) _board.Mark(shown.KingSquare(s), "in-check");
             if (_selected >= 0)
             {
                 _board.Mark(_selected, "selected");
                 foreach (Move m in _s.Match.LegalMoves.Where(m => m.From == _selected))
                     _board.Mark(m.To, m.IsCapture ? "target-capture" : "target");
+                // Captures the rules forbid: red ring; hover/click tells why.
+                // Allowed captures whose failure could mate you: orange ring.
+                foreach (Move m in _s.Match.LegalMoves.Where(m => m.From == _selected && m.IsCapture && _s.Match.MateWarning(m) != null))
+                    _board.Mark(m.To, "target-risky");
+                foreach (Move m in BlockedCapturesFrom(_selected))
+                    _board.Mark(m.To, "target-blocked");
+                // Baldur's Gate style: chance to win each capture in the corner of the target.
+                foreach (Move m in _s.Match.LegalMoves.Where(m => m.From == _selected && m.IsCapture))
+                {
+                    DuelOdds odds = _s.PreviewOdds(m);
+                    int pct = Mathf.RoundToInt(odds.Success * 100f);
+                    _board.Badge(m.VictimSquare, pct + "%", pct >= 60 ? "good" : pct >= 35 ? "even" : "bad");
+                }
+                if (!_s.Match.LegalMoves.Any(m => m.From == _selected)) _board.Mark(_selected, "no-moves");
             }
             if (_hover >= 0) _board.Mark(_hover, "hovered");
 
@@ -229,6 +256,13 @@ namespace PawnStorm.Game
             panel.SetMaterial(captured, side.Opponent(), MaterialBalance.FormatAdvantage(MaterialBalance.Advantage(shown, side, _s.Rules)));
         }
 
+        string MaterialHint()
+        {
+            RuleSet r = _s.Rules;
+            return "Перевес материала: сумма сил своих фигур на доске минус сумма сил фигур соперника\n"
+                + $"(пешка {r.PawnPower:0.#}, конь {r.KnightPower:0.#}, слон {r.BishopPower:0.#}, ладья {r.RookPower:0.#}, ферзь {r.QueenPower:0.#}; король не считается)";
+        }
+
         void UpdateClocks()
         {
             ChessClock c = _s.Clock;
@@ -262,8 +296,15 @@ namespace PawnStorm.Game
             else if (_s.Match.IsRetry && _s.Phase != SessionPhase.GameOver) turn += " · взятие провалено, ходите ещё раз";
             if (!live) turn = $"Просмотр истории (только чтение) · {turn}";
             _infoTurn.text = turn;
-            _infoCheck.text = _s.Phase != SessionPhase.GameOver && st.InCheck ? "Шах!" : "";
-            _infoDuel.text = _s.LastDuel != null ? "Последняя дуэль: " + UiText.DuelSummary(_s.LastDuel) : "";
+            Position now = _s.Match.Position;
+            Side other = stm.Opponent();
+            _infoCheck.text = _s.Phase == SessionPhase.GameOver ? ""
+                : st.InCheck ? "Шах!"
+                : now.KingSquare(other) >= 0 && Attacks.InCheck(now, other) ? $"Шах королю {UiText.SideGen(other)}!" : "";
+            var duel = DuelForView();
+            bool ownTurn = !live && duel.HasValue && duel.Value.turn == _view;
+            _infoDuel.text = duel.HasValue ? (ownTurn ? "Дуэль в этом ходе: " : "Последняя дуэль: ") + UiText.DuelSummary(duel.Value.ply) : "";
+            _openDuel.style.display = duel.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
             _infoHover.text = HoverText(out _);
         }
 
@@ -277,9 +318,20 @@ namespace PawnStorm.Game
                 if (t.HadDuel) { if (t.Verdict == DuelVerdict.Success) _app.Sfx.DuelWon(); else _app.Sfx.DuelLost(); }
                 else if (t.Move.IsCapture) _app.Sfx.Capture();
                 else _app.Sfx.Move();
+                if (IsLive) PuffDestroyed(t);
                 if (_view != Live) _view = Live; // a new move brings the view back to the game
             }
             _seenAttempts = attempts;
+        }
+
+        /// <summary>"Poof" on every square where a piece died in this attempt.</summary>
+        void PuffDestroyed(TurnResult t)
+        {
+            if (!t.Move.IsCapture) return;
+            if (t.Verdict == DuelVerdict.Success || t.Verdict == DuelVerdict.Draw) _board.Puff(t.Move.VictimSquare, t.Victim);
+            bool attackerDied = t.Verdict == DuelVerdict.Draw
+                || t.Failure.Result is FailResult.DefenderTookSquare or FailResult.DefenderPinnedStayed or FailResult.AttackerDied;
+            if (attackerDied) _board.Puff(t.Move.From, t.Mover);
         }
 
         // ---- board input ----
@@ -295,8 +347,19 @@ namespace PawnStorm.Game
                 _ = TryMove(_selected, sq);
                 return;
             }
+            if (_selected >= 0)
+            {
+                Move blocked = BlockedCapturesFrom(_selected).FirstOrDefault(m => m.To == sq);
+                if (blocked.IsCapture)
+                {
+                    _dialogs.Toast($"{BreakdownView.BlockedIcon} {WhyIllegal(blocked)}", 6f);
+                    return;
+                }
+            }
             Piece p = _s.Match.Position[sq];
-            _selected = !p.IsNone && p.Side == stm && sq != _selected && _s.Match.LegalMoves.Any(m => m.From == sq) ? sq : -1;
+            // Any own piece can be selected; one without moves is marked and says why.
+            _selected = !p.IsNone && p.Side == stm && sq != _selected ? sq : -1;
+            if (_selected >= 0 && !_s.Match.LegalMoves.Any(m => m.From == sq)) _dialogs.Toast(NoMovesReason(sq), 3f);
             Refresh();
         }
 
@@ -325,6 +388,13 @@ namespace PawnStorm.Game
                 _selected = -1;
                 _hover = -1;
                 _dialogs.HideTooltip();
+                string mate = _s.Match.MateWarning(move);
+                if (mate != null)
+                {
+                    bool sure = await _dialogs.Confirm("Рискованное взятие",
+                        $"{mate}\nПри провале вы получите мат. Вы уверены?", "Атаковать", "Отмена", _life.Token);
+                    if (!sure) return;
+                }
                 await _s.SubmitMove(move);
             }
             catch (OperationCanceledException) { }
@@ -339,44 +409,128 @@ namespace PawnStorm.Game
         {
             _hover = sq;
             _hoverPos = pos;
-            string text = HoverText(out string tooltip);
+            string text = HoverText(out VisualElement tooltip);
             _infoHover.text = text;
             if (tooltip != null) _dialogs.ShowTooltip(tooltip, pos); else _dialogs.HideTooltip();
             Refresh();
         }
 
-        /// <summary>Attack chance on the hovered enemy piece (best legal capture, or the selected piece's).</summary>
-        string HoverText(out string tooltip)
+        /// <summary>Pseudo-legal captures from <paramref name="from"/> that the rules forbid.</summary>
+        List<Move> BlockedCapturesFrom(int from)
+        {
+            var pseudo = new List<Move>();
+            MoveGenerator.GeneratePseudoLegal(_s.Match.Position, pseudo);
+            return pseudo.Where(m => m.From == from && m.IsCapture && !_s.Match.LegalMoves.Contains(m)).ToList();
+        }
+
+        /// <summary>"Нет ходов: …" with the rule that stops the piece (pin, check, blocked capture) if there is one.</summary>
+        string NoMovesReason(int from)
+        {
+            var pseudo = new List<Move>();
+            MoveGenerator.GeneratePseudoLegal(_s.Match.Position, pseudo);
+            Move first = pseudo.FirstOrDefault(m => m.From == from);
+            return first.From == from && first.To != first.From
+                ? $"{BreakdownView.BlockedIcon} Нет ходов: {WhyIllegal(first)}"
+                : $"{BreakdownView.BlockedIcon} Нет ходов: фигуре некуда пойти.";
+        }
+
+        string WhyIllegal(Move m) =>
+            LegalityExplainer.WhyIllegal(_s.Match.Position, m, _s.Rules, _s.Match.ExcludedThisTurn) ?? "ход недоступен";
+
+        /// <summary>
+        /// Hovered enemy piece: the visual breakdown of the best legal capture (or the selected piece's),
+        /// or — if every capture of it is forbidden — the rule that forbids it.
+        /// </summary>
+        string HoverText(out VisualElement tooltip)
         {
             tooltip = null;
             if (_hover < 0 || !IsLive || _s.Phase != SessionPhase.AwaitingMove) return "";
             Side stm = SideToMove;
-            Piece target = _s.Match.Position[_hover];
-            if (target.IsNone || target.Side == stm || !_s.CanMove(stm)) return "";
+            Position pos = _s.Match.Position;
+            // Chances only for the selected piece: nothing is shown before a piece is chosen.
+            if (!_s.CanMove(stm) || _selected < 0) return "";
+            // Its capture destinations count too (en passant lands on an empty square).
+            bool Aims(Move m) => m.IsCapture && m.From == _selected && (m.To == _hover || m.VictimSquare == _hover);
 
-            var captures = _s.Match.LegalMoves.Where(m => m.IsCapture && m.VictimSquare == _hover && (_selected < 0 || m.From == _selected)).ToList();
-            if (captures.Count == 0) return $"{PieceNames.Ru(target.Type)} {Squares.Name(_hover)}: сейчас не атаковать";
-            Move best = captures.OrderByDescending(m => _s.PreviewChance(m)).First();
-            float chance = _s.PreviewChance(best);
-            Piece attacker = _s.Match.Position[best.From];
+            var captures = _s.Match.LegalMoves.Where(Aims).ToList();
+            if (captures.Count == 0)
+            {
+                var pseudo = new List<Move>();
+                MoveGenerator.GeneratePseudoLegal(pos, pseudo);
+                Move blocked = pseudo.FirstOrDefault(Aims);
+                if (!blocked.IsCapture) return "";
+                string reason = WhyIllegal(blocked);
+                tooltip = BreakdownView.Blocked(reason);
+                return $"{BreakdownView.BlockedIcon} {PieceNames.Ru(pos[blocked.From].Type)} {Squares.Name(blocked.From)} × {Squares.Name(_hover)}: {reason}";
+            }
+            Move best = captures.OrderByDescending(m => _s.PreviewOdds(m).Success).First();
+            DuelOdds odds = _s.PreviewOdds(best);
+            Piece attacker = pos[best.From];
             DuelBreakdown b = _s.Match.Preview(best);
-            tooltip = b.ToString();
+            tooltip = BreakdownView.Build(_assets, b, stm, odds, _s.Match.MateWarning(best));
             string who = $"{PieceNames.Ru(attacker.Type)} {Squares.Name(best.From)}";
             return b.IsAutoSuccess
                 ? $"{who} берёт без дуэли (шах снимается)"
-                : $"Шанс атаки: {Mathf.RoundToInt(chance * 100f)}% ({who})";
+                : $"Атака {BreakdownView.Pct(odds.Success)}"
+                  + (odds.Draw > 0.0005f ? $" · ничья {BreakdownView.Pct(odds.Draw)}" : "")
+                  + $" · защита {BreakdownView.Pct(odds.Fail)} ({who})";
         }
 
         void OnTurnHovered(int index, Vector2 pos)
         {
             if (index < 0 || index >= _s.Record.Turns.Count) { _dialogs.HideTooltip(); return; }
-            var lines = _s.Record.Turns[index].Attempts.Where(a => a.Turn.HadDuel)
-                .Select(a => a.Notation + "\n" + a.Turn.Duel + "\n" + UiText.DuelSummary(a));
-            string text = string.Join("\n\n", lines);
-            if (text.Length > 0) _dialogs.ShowTooltip(text, pos); else _dialogs.HideTooltip();
+            var duels = _s.Record.Turns[index].Attempts.Where(a => a.Turn.HadDuel).ToList();
+            if (duels.Count == 0) { _dialogs.HideTooltip(); return; }
+            VisualElement box = Ui.El("tooltip-stack");
+            foreach (PlyRecord a in duels)
+            {
+                Ui.Lbl(a.Notation, "tooltip-heading", box);
+                box.Add(BreakdownView.Build(_assets, a.Turn.Duel, a.Turn.MoverSide, a.Odds));
+                string cls = a.Turn.Verdict == DuelVerdict.Success ? "win" : a.Turn.Verdict == DuelVerdict.Draw ? "tie" : "lose";
+                Ui.Lbl(UiText.DuelSummary(a), "tooltip-result " + cls, box);
+            }
+            _dialogs.ShowTooltip(box, pos);
         }
 
         // ---- history navigation ----
+
+        /// <summary>Duel to show in the info box: the shown turn's (history view) or the latest one up to it.</summary>
+        (PlyRecord ply, int turn)? DuelForView()
+        {
+            IReadOnlyList<TurnRecord> turns = _s.Record.Turns;
+            int last = IsLive ? turns.Count - 1 : _view;
+            for (int i = last; i >= 0; i--)
+                for (int j = turns[i].Attempts.Count - 1; j >= 0; j--)
+                    if (turns[i].Attempts[j].Turn.HadDuel) return (turns[i].Attempts[j], i);
+            return null;
+        }
+
+        void OpenShownDuel()
+        {
+            var duel = DuelForView();
+            if (duel.HasValue) _ = OpenDuel(duel.Value.turn);
+        }
+
+        /// <summary>Reopens the duel window(s) of a turn from the history, read-only.</summary>
+        async Task OpenDuel(int turn)
+        {
+            if (_host.DuelOpen || _dialogs.OpenCount > 0) return;
+            TurnRecord t = _s.Record.Turns[turn];
+            try
+            {
+                foreach (PlyRecord a in t.Attempts.Where(x => x.Turn.HadDuel).ToList())
+                    await _dialogs.ShowPanel(DuelReplayView.Build(_assets, a, t.MoveNumber), _life.Token);
+            }
+            catch (OperationCanceledException) { }
+        }
+
+        /// <summary>Click on a move: shows that position; a second click on the shown move with a duel opens the duel.</summary>
+        void OnTurnClicked(int index)
+        {
+            int shown = IsLive ? _s.Record.Turns.Count - 1 : _view;
+            if (index == shown && index >= 0 && _s.Record.Turns[index].HadDuel) { _ = OpenDuel(index); return; }
+            SetView(index);
+        }
 
         void SetView(int index)
         {
@@ -494,7 +648,7 @@ namespace PawnStorm.Game
                     var again = new GameConfig
                     {
                         Mode = _config.Mode, TimeControl = _config.TimeControl, Rules = _config.Rules.Clone(),
-                        HumanSide = _config.HumanSide.Opponent(), AiLevel = _config.AiLevel,
+                        HumanSide = _config.HumanSide.Opponent(), AiLevel = _config.AiLevel, StartFen = _config.StartFen,
                     };
                     _app.StartGame(again);
                     break;
@@ -513,7 +667,18 @@ namespace PawnStorm.Game
             _dialogs.Tick();
 
             Keyboard kb = Keyboard.current;
-            if (kb == null || _dialogs.OpenCount > 0) return;
+            if (kb == null) return;
+            if (_host.DuelOpen)
+            {
+                if (kb.escapeKey.wasPressedThisFrame) _host.RequestWithdraw();
+                return;
+            }
+            if (_dialogs.OpenCount > 0)
+            {
+                if (kb.escapeKey.wasPressedThisFrame) _dialogs.CloseTop();
+                return;
+            }
+            if (kb.escapeKey.wasPressedThisFrame && _selected >= 0) { _selected = -1; Refresh(); return; }
             if (kb.leftArrowKey.wasPressedThisFrame) StepView(-1);
             else if (kb.rightArrowKey.wasPressedThisFrame) StepView(+1);
             else if (kb.homeKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) SetView(-1);

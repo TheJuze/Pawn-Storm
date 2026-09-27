@@ -39,11 +39,14 @@ namespace PawnStorm.Game
                 ctx.Request.SetActor(ctx.Attacker);
                 f.Status.text = $"{attacker}: выберите карту";
                 foreach (var c in cards) c.AddToClassList("pickable");
-                pick = await DuelUi.WaitPick(cards, ct);
+                var (committed, chosen) = await DuelUi.CommitOrWithdrawPick(ctx, f, t => DuelUi.WaitPick(cards, t));
+                if (!committed) return DuelOutcome.Withdrawn;
+                pick = chosen;
                 foreach (var c in cards) c.RemoveFromClassList("pickable");
             }
             else
             {
+                DuelUi.Committed(f);
                 f.Status.text = $"{attacker} тянут карту…";
                 await Ui.Delay(0.6f * ctx.Speed, ct);
                 pick = ctx.Random.NextInt(CardsResolver.DeckSize);
@@ -59,7 +62,8 @@ namespace PawnStorm.Game
                     Reveal(cards[i], deck[i]);
                     cards[i].AddToClassList("dim");
                 }
-            return await DuelUi.Finish(ctx, f, CardsResolver.Resolve(deck, pick) == DuelVerdict.Success);
+            DuelVerdict cardVerdict = CardsResolver.Resolve(deck, pick);
+            return await DuelUi.Finish(ctx, f, cardVerdict, $"Вытянута карта №{pick + 1}: {(deck[pick] ? "меч" : "щит")}");
         }
 
         static void Reveal(VisualElement card, bool sword)

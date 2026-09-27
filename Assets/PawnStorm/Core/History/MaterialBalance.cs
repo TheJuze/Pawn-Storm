@@ -29,7 +29,7 @@ namespace PawnStorm.Core
 
         /// <summary>
         /// Enemy pieces <paramref name="side"/> has taken: victims of its successful attacks, plus attackers that died
-        /// attacking its pieces (WinnerTakesSquare, AttackerDies).
+        /// attacking its pieces (WinnerTakesSquare, AttackerDies), and both pieces of a tie.
         /// </summary>
         public static List<PieceType> CapturedBy(IEnumerable<TurnRecord> turns, Side side)
         {
@@ -42,6 +42,10 @@ namespace PawnStorm.Core
                     if (t.Verdict == DuelVerdict.Success)
                     {
                         if (t.MoverSide == side) list.Add(t.Victim.Type);
+                    }
+                    else if (t.Verdict == DuelVerdict.Draw)
+                    {
+                        list.Add(t.MoverSide == side ? t.Victim.Type : t.Mover.Type); // both died
                     }
                     else if (t.MoverSide != side && AttackerDied(t.Failure.Result))
                     {

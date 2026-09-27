@@ -118,12 +118,21 @@ namespace PawnStorm.Core.Tests
         }
 
         [Test]
-        public void EffectiveChances_StayWithinUnitInterval()
+        public void Odds_AreValidDistributions()
         {
             var resolvers = new IDuelResolver[] { new InstantResolver(), new HideSeekResolver(), new WheelResolver(), new CardsResolver() };
-            for (int i = 0; i <= 100; i++)
-                foreach (IDuelResolver r in resolvers)
-                    Assert.That(r.EffectiveChance(i / 100f), Is.InRange(0f, 1f));
+            var r = new RuleSet();
+            for (int a = 0; a <= 20; a++)
+                for (int d = 0; d <= 20; d++)
+                    foreach (IDuelResolver x in resolvers)
+                    {
+                        DuelBreakdown b = DuelMath.FromValues(a, d, 0, 0, r);
+                        b.AttackerType = PieceType.Rook;
+                        DuelOdds o = x.Odds(b);
+                        Assert.That(o.Success, Is.InRange(0f, 1f));
+                        Assert.That(o.Draw, Is.InRange(0f, 1f));
+                        Assert.AreEqual(1f, o.Success + o.Draw + o.Fail, 1e-5f);
+                    }
         }
 
         [Test]

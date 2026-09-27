@@ -6,7 +6,7 @@ namespace PawnStorm.Core
 {
     /// <summary>
     /// Expectimax search: move nodes alternate with duel chance nodes. A capture that needs a duel is worth
-    /// P·value(success) + (1−P)·value(failure), P from <see cref="DuelMath"/>, the failure played by the current
+    /// S·value(success) + T·value(tie: both die) + F·value(failure) with the mini-game odds, the failure played by the current
     /// rules (defender relocation, bounce, wounds…; a promoting defender becomes a queen).
     /// Depth = plies (difficulty 1, 2, 3). Terminal positions (mate, stalemate, 50-move rule, threefold repetition,
     /// dead draw) are recognised at every node, including the horizon. MustMoveAgain retries keep their exclusions.
@@ -18,21 +18,21 @@ namespace PawnStorm.Core
 
         readonly RuleSet _rules;
         readonly IRandom _random;
-        readonly Func<float, float> _effectiveChance;
+        readonly Func<DuelBreakdown, DuelOdds> _odds;
         readonly object _randomLock = new object();
 
         public int Depth { get; }
         /// <summary>Nodes visited by the last completed search (for tests and tuning).</summary>
         public long Nodes { get; private set; }
 
-        /// <param name="effectiveChance">Maps the DuelMath chance to the chance the mini-games actually play with
-        /// (e.g. Cards rounds to 5%); identity if null.</param>
-        public AiPlayer(RuleSet rules, int depth, IRandom random, Func<float, float> effectiveChance = null)
+        /// <param name="odds">Odds the mini-games actually play with (dice ties, Cards rounding…);
+        /// the plain DuelMath chance with no ties if null.</param>
+        public AiPlayer(RuleSet rules, int depth, IRandom random, Func<DuelBreakdown, DuelOdds> odds = null)
         {
             _rules = rules.Clone();
             Depth = Math.Max(1, depth);
             _random = random;
-            _effectiveChance = effectiveChance ?? (p => p);
+            _odds = odds ?? (b => b.IsAutoSuccess ? DuelOdds.Certain : DuelOdds.Binary(b.Chance));
         }
 
         sealed class Context
@@ -94,31 +94,46 @@ namespace PawnStorm.Core
             if (!m.IsCapture || DuelMath.IsAutoSuccess(pos, m, _rules)) return successValue;
 
             // A recorded duel (ReplayRecorded) will replay its verdict: no chance node.
-            float p;
+            DuelOdds odds;
             PieceType defenderPromotion = PieceType.Queen;
             if (ctx.Ledger != null && ctx.Ledger.TryGet(pos.Hash, m, out DuelLedger.Entry recorded))
             {
                 if (recorded.Verdict == DuelVerdict.Success) return successValue;
-                p = 0f;
+                odds = recorded.Verdict == DuelVerdict.Draw ? new DuelOdds(0f, 1f) : new DuelOdds(0f, 0f);
                 defenderPromotion = recorded.DefenderPromotion;
             }
-            else p = _effectiveChance(DuelMath.Compute(pos, m, _rules).Chance);
+            else odds = _odds(DuelMath.Compute(pos, m, _rules));
 
-            bool retry = _rules.CheckEscapeRule == CheckEscapeRule.MustMoveAgain && Attacks.InCheck(pos, us);
-            Position failure = pos.Clone();
-            DuelApplier.ApplyFailure(failure, m, _rules, defenderPromotion, passTurn: !retry);
+            bool inCheck = _rules.CheckEscapeRule == CheckEscapeRule.MustMoveAgain && Attacks.InCheck(pos, us);
+            float value = odds.Success * successValue;
 
-            float failureValue;
-            if (retry)
+            if (odds.Fail > 1e-6f)
             {
-                // Same side moves again and may not repeat this capture (nor earlier failed ones).
-                var more = excluded != null ? new List<Move>(excluded) : new List<Move>();
-                more.Add(m);
-                failureValue = Search(ctx, failure, depth - 1, more);
+                Position failure = pos.Clone();
+                DuelApplier.ApplyFailure(failure, m, _rules, defenderPromotion, passTurn: !inCheck);
+                value += odds.Fail * AfterAttempt(ctx, failure, m, depth, excluded, retry: inCheck);
             }
-            else failureValue = -SearchTurn(ctx, failure, depth - 1);
 
-            return p * successValue + (1f - p) * failureValue;
+            if (odds.Draw > 1e-6f && pos[m.From].Type != PieceType.King)
+            {
+                // Tie: both pieces die; still in check under MustMoveAgain = another go.
+                Position tie = pos.Clone();
+                DuelApplier.ApplyDraw(tie, m, passTurn: false);
+                bool retry = inCheck && Attacks.InCheck(tie, us);
+                if (!retry) tie.PassTurn();
+                value += odds.Draw * AfterAttempt(ctx, tie, m, depth, excluded, retry);
+            }
+            return value;
+        }
+
+        /// <summary>Value for the attacker after a capture attempt that did not succeed.</summary>
+        float AfterAttempt(Context ctx, Position after, Move m, int depth, IReadOnlyCollection<Move> excluded, bool retry)
+        {
+            if (!retry) return -SearchTurn(ctx, after, depth - 1);
+            // Same side moves again and may not repeat this capture (nor earlier failed ones).
+            var more = excluded != null ? new List<Move>(excluded) : new List<Move>();
+            more.Add(m);
+            return Search(ctx, after, depth - 1, more);
         }
 
         /// <summary>A position at a turn boundary: checks threefold repetition against game history plus the search path.</summary>

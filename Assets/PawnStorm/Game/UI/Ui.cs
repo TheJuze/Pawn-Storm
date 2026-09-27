@@ -112,6 +112,7 @@ namespace PawnStorm.Game
             FailResult.Bounced => "отскок, ход потрачен",
             FailResult.KingBounced => "король отскочил",
             FailResult.AttackerDied => "атакующий погиб",
+            FailResult.BothDestroyed => "ничья — обе фигуры погибли",
             FailResult.AttackerWounded => f.WoundApplied ? "атакующий ранен (−1 сила)" : "атакующий ранен, но сила уже минимальна",
             _ => "провал"
         };
@@ -122,7 +123,9 @@ namespace PawnStorm.Game
             TurnResult t = p.Turn;
             int pct = Mathf.RoundToInt(p.Chance * 100f);
             string head = $"{PieceNames.Ru(t.Mover.Type)} {Squares.Name(t.Move.From)} × {PieceNames.RuAccusative(t.Victim.Type)} {Squares.Name(t.Move.VictimSquare)}";
-            return t.Verdict == DuelVerdict.Success ? $"{head}: успех ({pct}%)" : $"{head}: провал ({pct}%) — {FailText(t.Failure)}";
+            if (t.Verdict == DuelVerdict.Success) return $"{head}: успех ({pct}%)";
+            if (t.Verdict == DuelVerdict.Draw) return $"{head}: ничья ({Mathf.RoundToInt(p.DrawChance * 100f)}%) — обе фигуры погибли";
+            return $"{head}: провал ({pct}%) — {FailText(t.Failure)}";
         }
     }
 }

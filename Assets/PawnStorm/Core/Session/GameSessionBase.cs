@@ -28,6 +28,8 @@ namespace PawnStorm.Core
         /// <summary>Id of the duel whose mini-game may currently report actors (0 = none).</summary>
         int _activeDuel;
         CancellationTokenSource _cts = new CancellationTokenSource();
+        /// <summary>Mini-games drawn for captures the attacker then withdrew (this position): a retry gets the same one (no rerolling the game).</summary>
+        readonly Dictionary<(ulong hash, int from, int to), IDuelResolver> _withdrawn = new Dictionary<(ulong, int, int), IDuelResolver>();
 
         public GameRecord Record { get; }
         public Match Match => Record.Match;
@@ -53,13 +55,25 @@ namespace PawnStorm.Core
         protected GameSessionBase(RuleSet rules, PlayerInfo white, PlayerInfo black, TimeControl timeControl, ITimeSource time,
                                   IRandom random, IDuelInteraction duels, IReadOnlyList<IDuelResolver> resolvers, Position start = null)
         {
-            Record = new GameRecord(rules, start);
+            _resolvers = resolvers != null && resolvers.Count > 0 ? resolvers : new IDuelResolver[] { new InstantResolver() };
+            Record = new GameRecord(NormalizeMiniGame(rules, _resolvers), start);
             _players = new[] { white, black };
             Clock = new ChessClock(timeControl, time);
             Random = random ?? throw new ArgumentNullException(nameof(random));
             Duels = duels ?? throw new ArgumentNullException(nameof(duels));
-            _resolvers = resolvers ?? new IDuelResolver[] { new InstantResolver() };
             Phase = Match.Status.IsOver ? SessionPhase.GameOver : SessionPhase.AwaitingMove;
+        }
+
+        /// <summary>
+        /// A Specific mini-game that is not available falls back to the first available one; the rules are rewritten to
+        /// name it so rule checks that depend on the mini-game (ties in legality) match the game really played.
+        /// </summary>
+        static RuleSet NormalizeMiniGame(RuleSet rules, IReadOnlyList<IDuelResolver> resolvers)
+        {
+            if (rules.MiniGameMode != MiniGameMode.Specific || resolvers.Count == 0 || DuelResolvers.Preferred(rules, resolvers) != null) return rules;
+            RuleSet fixedRules = rules.Clone();
+            fixedRules.MiniGameId = resolvers[0].Id;
+            return fixedRules;
         }
 
         public PlayerInfo Player(Side side) => _players[(int)side];
@@ -82,13 +96,7 @@ namespace PawnStorm.Core
             return PlayMove(move);
         }
 
-        public float PreviewChance(Move capture)
-        {
-            DuelBreakdown b = Match.Preview(capture);
-            if (b.IsAutoSuccess) return 1f;
-            IDuelResolver r = DuelResolvers.Preferred(Rules, _resolvers);
-            return r != null ? r.EffectiveChance(b.Chance) : b.Chance;
-        }
+        public DuelOdds PreviewOdds(Move capture) => DuelResolvers.Expected(Rules, _resolvers, Match.Preview(capture));
 
         /// <summary>Plays a legal move for the side to move (humans via <see cref="SubmitMove"/>, AI directly).</summary>
         protected async Task<bool> PlayMove(Move move)
@@ -102,6 +110,8 @@ namespace PawnStorm.Core
             DuelVerdict verdict = DuelVerdict.Success;
             PieceType defenderPromotion = PieceType.Queen;
             float? chance = null;
+            float drawChance = 0f;
+            DuelTrace trace = null;
 
             if (Match.NeedsDuel(move))
             {
@@ -112,11 +122,16 @@ namespace PawnStorm.Core
                     verdict = recorded.Verdict;
                     defenderPromotion = recorded.DefenderPromotion;
                     chance = recorded.Chance;
+                    drawChance = recorded.DrawChance;
+                    trace = recorded.Trace != null ? recorded.Trace.AsReplay() : new DuelTrace { Replayed = true };
                 }
                 else
                 {
-                    IDuelResolver resolver = DuelResolvers.Pick(Rules, _resolvers, Random);
-                    chance = resolver.EffectiveChance(breakdown.Chance);
+                    var key = (Match.Position.Hash, move.From, move.To);
+                    if (!_withdrawn.TryGetValue(key, out IDuelResolver resolver)) resolver = DuelResolvers.Pick(Rules, _resolvers, Random);
+                    DuelOdds odds = resolver.Odds(breakdown);
+                    chance = odds.Success;
+                    drawChance = odds.Draw;
                     var request = new DuelRequest
                     {
                         Move = move,
@@ -125,7 +140,7 @@ namespace PawnStorm.Core
                         Defender = Match.Position[move.VictimSquare],
                         Breakdown = breakdown,
                         Resolver = resolver,
-                        EffectiveChance = chance.Value,
+                        Odds = odds,
                         AttackerKind = Player(mover).Kind,
                         DefenderKind = Player(mover.Opponent()).Kind,
                         Random = Random,
@@ -133,6 +148,9 @@ namespace PawnStorm.Core
                         HideSeekAutoPlaceForHuman = Rules.HideSeekAutoPlaceForHuman,
                         SameDevice = SameDevice,
                     };
+                    request.Trace.ResolverId = resolver.Id;
+                    request.Trace.ResolverName = resolver.DisplayName;
+                    trace = request.Trace;
                     int duelId = ++_duelCounter;
                     _activeDuel = duelId;
                     request.SetActor = actor => OnDuelActor(version, duelId, actor);
@@ -141,9 +159,21 @@ namespace PawnStorm.Core
                     OnDuelActor(version, duelId, mover);
                     try
                     {
-                        verdict = await Duels.ResolveDuelAsync(request, ct);
+                        DuelVerdict? result = await Duels.ResolveDuelAsync(request, ct);
                         if (_activeDuel == duelId) _activeDuel = 0; // late SetActor calls from this mini-game are ignored from now on
                         if (IsStale(version) || FlagFell()) return false;
+
+                        if (result == null)
+                        {
+                            // The attacker withdrew before anything was decided: no move, same side keeps thinking.
+                            _withdrawn[key] = resolver;
+                            if (ClockStarted) Clock.Run(mover);
+                            SetPhase(SessionPhase.AwaitingMove, notify: false);
+                            RaiseChanged();
+                            OnPositionReady();
+                            return false;
+                        }
+                        verdict = result.Value;
 
                         if (verdict == DuelVerdict.Fail && Match.DefenderWouldPromote(move))
                         {
@@ -167,8 +197,9 @@ namespace PawnStorm.Core
                 }
             }
 
+            _withdrawn.Clear(); // keys hold the position hash, so only this position's withdrawals matter
             bool clockWasRunning = ClockStarted;
-            PlyRecord ply = Record.Play(move, verdict, defenderPromotion, chance, clockBefore);
+            PlyRecord ply = Record.Play(move, verdict, defenderPromotion, chance, clockBefore, drawChance, trace);
             if (ply.Turn.HadDuel) LastDuel = ply;
 
             if (ply.Turn.TurnPassed)

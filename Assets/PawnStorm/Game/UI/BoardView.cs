@@ -14,6 +14,7 @@ namespace PawnStorm.Game
         readonly VisualElement[] _squares = new VisualElement[64];
         readonly VisualElement[] _pieces = new VisualElement[64];
         readonly Label[] _wounds = new Label[64];
+        readonly Label[] _badges = new Label[64];
         readonly Label[] _fileLabels = new Label[64];
         readonly Label[] _rankLabels = new Label[64];
         bool _flipped;
@@ -35,6 +36,10 @@ namespace PawnStorm.Game
                 cell.RegisterCallback<PointerEnterEvent>(e => SquareHovered?.Invoke(s, e.position));
                 _squares[sq] = cell;
 
+                // Move hint drawn over any square colour: a dot for a quiet move, a ring for a capture (lichess style).
+                var hint = Ui.El("hint", cell);
+                hint.pickingMode = PickingMode.Ignore;
+
                 _fileLabels[sq] = Ui.Lbl(((char)('a' + Squares.File(sq))).ToString(), "coord coord-file", cell);
                 _rankLabels[sq] = Ui.Lbl(((char)('1' + Squares.Rank(sq))).ToString(), "coord coord-rank", cell);
 
@@ -42,6 +47,9 @@ namespace PawnStorm.Game
                 piece.pickingMode = PickingMode.Ignore;
                 _pieces[sq] = piece;
                 _wounds[sq] = Ui.Lbl("", "wound-badge", piece);
+                _badges[sq] = Ui.Lbl("", "odds-badge", cell);
+                _badges[sq].pickingMode = PickingMode.Ignore;
+                _badges[sq].style.display = DisplayStyle.None;
             }
             RegisterCallback<PointerLeaveEvent>(e => SquareHovered?.Invoke(-1, e.position));
             Layout();
@@ -84,12 +92,76 @@ namespace PawnStorm.Game
             }
         }
 
-        static readonly string[] HighlightClasses = { "selected", "target", "target-capture", "last-move", "in-check", "hovered" };
+        static readonly string[] HighlightClasses = { "selected", "target", "target-capture", "target-blocked", "target-risky", "last-move", "in-check", "hovered", "no-moves" };
 
         public void ClearHighlights()
         {
             foreach (var cell in _squares)
                 foreach (string c in HighlightClasses) cell.RemoveFromClassList(c);
+            foreach (Label b in _badges) b.style.display = DisplayStyle.None;
+        }
+
+        /// <summary>Baldur's Gate style hit chance in the corner of a target square.</summary>
+        public void Badge(int sq, string text, string cls)
+        {
+            if (sq < 0 || sq >= 64) return;
+            Label b = _badges[sq];
+            b.text = text;
+            b.ClearClassList();
+            b.AddToClassList("odds-badge");
+            if (!string.IsNullOrEmpty(cls)) b.AddToClassList(cls);
+            b.style.display = DisplayStyle.Flex;
+        }
+
+        /// <summary>"Poof": the destroyed piece swells and fades while a ring of smoke puffs flies apart.</summary>
+        public void Puff(int sq, Piece ghost)
+        {
+            if (sq < 0 || sq >= 64) return;
+            var fx = Ui.El("puff", this);
+            fx.pickingMode = PickingMode.Ignore;
+            fx.style.left = _squares[sq].style.left;
+            fx.style.top = _squares[sq].style.top;
+
+            VisualElement image = null;
+            if (!ghost.IsNone)
+            {
+                image = Ui.El("puff-ghost", fx);
+                image.style.backgroundImage = _assets.Piece(ghost.Type, ghost.Side);
+            }
+            const int dots = 9;
+            var puffs = new VisualElement[dots];
+            var dirs = new Vector2[dots];
+            for (int i = 0; i < dots; i++)
+            {
+                puffs[i] = Ui.El("puff-dot", fx);
+                float a = (i + 0.5f) * Mathf.PI * 2f / dots;
+                dirs[i] = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+            }
+
+            const float duration = 0.7f;
+            float start = Time.realtimeSinceStartup;
+            IVisualElementScheduledItem item = null;
+            item = fx.schedule.Execute(() =>
+            {
+                float k = Mathf.Clamp01((Time.realtimeSinceStartup - start) / duration);
+                float ease = 1f - (1f - k) * (1f - k);
+                if (image != null)
+                {
+                    image.style.scale = new Scale(Vector2.one * (1f + 0.45f * ease));
+                    image.style.opacity = 1f - ease;
+                }
+                for (int i = 0; i < dots; i++)
+                {
+                    puffs[i].style.translate = new Translate(Length.Percent(dirs[i].x * 260f * ease), Length.Percent(dirs[i].y * 260f * ease));
+                    puffs[i].style.scale = new Scale(Vector2.one * (0.6f + 1.2f * ease));
+                    puffs[i].style.opacity = 0.9f * (1f - k);
+                }
+                if (k >= 1f)
+                {
+                    item.Pause();
+                    fx.RemoveFromHierarchy();
+                }
+            }).Every(16);
         }
 
         public void Mark(int sq, string cls)
@@ -112,6 +184,8 @@ namespace PawnStorm.Game
         readonly Label _clock;
         readonly VisualElement _captured;
         readonly Label _advantage;
+        /// <summary>The "+N" material label (the screen hangs its explanation tooltip on it).</summary>
+        public Label Advantage => _advantage;
         string _capturedKey = "";
 
         public PlayerPanel(GameAssets assets)

@@ -6,7 +6,12 @@ namespace PawnStorm.Core
 
     public enum FailedAttackOutcome { WinnerTakesSquare, Bounce, AttackerDies, Wounded }
 
-    public enum RiskyCapturePolicy { Forbid, Allow }
+    /// <summary>
+    /// What a capture may risk if its duel fails. WarnMate (default): anything, but the UI asks for confirmation when
+    /// a failure could checkmate the attacker. Allow: anything, no warning. ForbidCheck: a failure must not even check
+    /// the attacker (the original strict rule).
+    /// </summary>
+    public enum RiskyCapturePolicy { WarnMate = 0, Allow = 1, ForbidCheck = 2 }
 
     public enum CheckEscapeRule { AutoSuccess, MustMoveAgain }
 
@@ -31,6 +36,8 @@ namespace PawnStorm.Core
         public float KingAttackPower = 4f;
 
         public float UnderdogK = 0.5f;
+        /// <summary>Flat bonus every defending piece gets, on top of its own power, support and pressure.</summary>
+        public float DefenderBonus = 1f;
         public float DefenderSupportPerPiece = 1f;
         public float DefenderSupportCap = 3f;
         public float PressurePerPiece = 1f;
@@ -41,7 +48,7 @@ namespace PawnStorm.Core
         public float MinChance = 0.05f;
 
         public FailedAttackOutcome FailedAttackOutcome = FailedAttackOutcome.WinnerTakesSquare;
-        public RiskyCapturePolicy RiskyCapturePolicy = RiskyCapturePolicy.Forbid;
+        public RiskyCapturePolicy RiskyCapturePolicy = RiskyCapturePolicy.WarnMate;
         public CheckEscapeRule CheckEscapeRule = CheckEscapeRule.AutoSuccess;
 
         public MiniGameMode MiniGameMode = MiniGameMode.Specific;
@@ -59,6 +66,9 @@ namespace PawnStorm.Core
         /// <summary>Off = classic chess: every capture succeeds with no duel (perft, debugging).</summary>
         public bool DuelsEnabled = true;
 
+        /// <summary>Can a duel end in a tie that kills both pieces (the dice mini-game may be played)?</summary>
+        public bool DrawsPossible => DuelsEnabled && (MiniGameMode == MiniGameMode.RandomEachDuel || MiniGameId == InstantResolver.IdValue);
+
         public RuleSet Clone() => (RuleSet)MemberwiseClone();
 
         /// <summary>Clamps every value into a sane range (user input, old or hand-edited settings files).</summary>
@@ -71,6 +81,7 @@ namespace PawnStorm.Core
             QueenPower = Clamp(QueenPower, 0.1f, 100f);
             KingAttackPower = Clamp(KingAttackPower, 0.1f, 100f);
             UnderdogK = Clamp(UnderdogK, 0f, 1f);
+            DefenderBonus = Clamp(DefenderBonus, 0f, 100f);
             DefenderSupportPerPiece = Clamp(DefenderSupportPerPiece, 0f, 100f);
             DefenderSupportCap = Clamp(DefenderSupportCap, 0f, 100f);
             PressurePerPiece = Clamp(PressurePerPiece, 0f, 100f);
@@ -81,7 +92,7 @@ namespace PawnStorm.Core
             if (TakebackLimitVsAI < -1) TakebackLimitVsAI = -1;
             SupportMode = Defined(SupportMode, SupportMode.Flat);
             FailedAttackOutcome = Defined(FailedAttackOutcome, FailedAttackOutcome.WinnerTakesSquare);
-            RiskyCapturePolicy = Defined(RiskyCapturePolicy, RiskyCapturePolicy.Forbid);
+            RiskyCapturePolicy = Defined(RiskyCapturePolicy, RiskyCapturePolicy.WarnMate);
             CheckEscapeRule = Defined(CheckEscapeRule, CheckEscapeRule.AutoSuccess);
             MiniGameMode = Defined(MiniGameMode, MiniGameMode.Specific);
             ClockDuringDuel = Defined(ClockDuringDuel, ClockDuringDuel.Paused);

@@ -6,66 +6,127 @@ using UnityEngine.UIElements;
 namespace PawnStorm.Game
 {
     /// <summary>
-    /// "Мгновенно": the chance as a bar (attack part / defence part), one roll, a short marker animation.
-    /// The roll u ~ U[0,1) decides: u &lt; chance → attack wins. The marker stops at u, so what you see is what happened.
+    /// Duel by two independent dice rolls. Each side uses its already-calculated final power:
+    /// diceSides = finalPower + 1, minimum d2. The attacker rolls two dice and keeps the higher one. Greater value wins; equal rolls are a tie that kills both pieces
+    /// (a king cannot die, so a tie in a king's attack is rolled again).
     /// </summary>
     public sealed class InstantMiniGame : MonoBehaviour, IDuelMiniGame
     {
         static readonly InstantResolver SharedResolver = new InstantResolver();
         public IDuelResolver Resolver => SharedResolver;
 
+        static string Percent(double value) => (value * 100d).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
         public async Task<DuelOutcome> Play(DuelContext ctx)
         {
             var ct = ctx.Cancellation;
-            float p = ctx.Chance;
+            DuelUi.Frame f = DuelUi.Build(ctx, "Мгновенно", null, showOdds: false);
 
-            DuelUi.Frame f = DuelUi.Build(ctx, "Мгновенно", null);
-            VisualElement panel = f.Panel;
-            Label status = f.Status;
+            var (attackSides, defenseSides) = InstantResolver.Dice(ctx.Breakdown);
+            bool attackBoosted = attackSides > InstantResolver.DiceSides(ctx.Breakdown.Attack);
+            bool defenseBoosted = defenseSides > InstantResolver.DiceSides(ctx.Breakdown.Defense);
+            ctx.Request.Trace.Sides = new[] { attackSides, defenseSides };
+            bool tieKills = InstantResolver.TieKillsBoth(ctx.Breakdown);
+            DuelOdds odds = ctx.Odds;
 
-            VisualElement bar = Ui.El("chance-bar", f.Body);
-            VisualElement attackPart = Ui.El("chance-attack", bar);
-            attackPart.style.width = Length.Percent(p * 100f);
-            Ui.Lbl($"{Mathf.RoundToInt(p * 100f)}%", "chance-label", attackPart);
-            VisualElement marker = Ui.El("chance-marker", bar);
-            marker.style.left = Length.Percent(0);
+            VisualElement legend = Ui.El("dice-legend", f.Body);
+            Ui.Lbl($"атака 2×d{attackSides} (лучший) · {Percent(odds.Success)}", "dice-chip attack", legend);
+            if (tieKills) Ui.Lbl($"ничья: гибнут оба · {Percent(odds.Draw)}", "dice-chip tie", legend);
+            else Ui.Lbl("ничья → переброс", "dice-chip tie", legend);
+            Ui.Lbl($"защита d{defenseSides} · {Percent(odds.Fail)}", "dice-chip defense", legend);
+            if (attackBoosted || defenseBoosted)
+                Ui.Lbl($"Кубик {(attackBoosted ? "атаки" : "защиты")} увеличен: шанс слабой стороны не ниже {Mathf.RoundToInt(ctx.Breakdown.MinChance * 100f)}%", "dice-note", f.Body);
 
-            Button roll = Ui.Btn("Бросить", null, "btn primary duel-roll", panel);
+            VisualElement dice = Ui.El("dice-row", f.Body);
+            VisualElement attackPair = Ui.El("dice-pair", dice);
+            var leftDie = new DieView(attackSides, DieView.Tone.Attack);
+            var leftDie2 = new DieView(attackSides, DieView.Tone.Attack);
+            attackPair.Add(leftDie);
+            attackPair.Add(leftDie2);
+            Label vs = Ui.Lbl("vs", "dice-eq", dice);
+            var rightDie = new DieView(defenseSides, DieView.Tone.Defense);
+            dice.Add(rightDie);
+
+            Button roll = Ui.Btn("Бросить кубики", null, "btn primary duel-roll", f.Panel);
 
             if (ctx.AttackerIsHuman)
             {
-                status.text = $"{UiText.SideNom(ctx.Attacker)} атакуют — бросайте!";
+                f.Status.text = $"{UiText.SideNom(ctx.Attacker)} атакуют — бросайте!";
                 ctx.Request.SetActor(ctx.Attacker);
-                await Ui.WaitClick(roll, ct);
+                bool committed = await DuelUi.CommitOrWithdraw(ctx, f, t => Ui.WaitClick(roll, t));
+                if (!committed) return DuelOutcome.Withdrawn;
             }
             else
             {
-                status.text = $"{UiText.SideNom(ctx.Attacker)} атакуют…";
+                f.Status.text = $"{UiText.SideNom(ctx.Attacker)} атакуют…";
+                DuelUi.Committed(f);
                 await Ui.Delay(0.4f * ctx.Speed, ct);
             }
             ctx.Request.SetActor(null);
             roll.SetEnabled(false);
 
-            // One random draw decides the duel and places the marker (Monte-Carlo contract: P(win) == p).
-            float u = (float)ctx.Random.NextDouble();
-            bool win = u < p;
+            while (true)
+            {
+                int first = ctx.Random.NextInt(attackSides) + 1;
+                int second = ctx.Random.NextInt(attackSides) + 1;
+                int attackRoll = InstantResolver.AttackValue(first, second);
+                int defenseRoll = ctx.Random.NextInt(defenseSides) + 1;
+                ctx.Request.Trace.Rolls = new[] { first, second, defenseRoll };
+                await Tumble(ctx, new[] { leftDie, leftDie2, rightDie }, new[] { attackSides, attackSides, defenseSides }, new[] { first, second, defenseRoll });
+                // The lower attack die does not count.
+                DieView best = first >= second ? leftDie : leftDie2, dropped = first >= second ? leftDie2 : leftDie;
+                dropped.SetTone(DieView.Tone.Loser);
+                vs.text = attackRoll > defenseRoll ? ">" : attackRoll < defenseRoll ? "<" : "=";
 
-            float duration = 0.9f * ctx.Speed;
-            float t = 0f;
+                DuelVerdict? verdict = InstantResolver.Resolve(attackRoll, defenseRoll);
+                if (verdict == null && !tieKills)
+                {
+                    best.SetTone(DieView.Tone.Tie);
+                    rightDie.SetTone(DieView.Tone.Tie);
+                    f.Status.text = $"🎲 {attackRoll} = {defenseRoll} — король не погибает, перебрасываем!";
+                    await Ui.Delay(1.2f * ctx.Speed, ct);
+                    leftDie.SetTone(DieView.Tone.Attack);
+                    leftDie2.SetTone(DieView.Tone.Attack);
+                    rightDie.SetTone(DieView.Tone.Defense);
+                    vs.text = "vs";
+                    continue;
+                }
+
+                DuelVerdict v = verdict ?? DuelVerdict.Draw;
+                best.SetTone(v == DuelVerdict.Success ? DieView.Tone.Winner : v == DuelVerdict.Draw ? DieView.Tone.Tie : DieView.Tone.Loser);
+                rightDie.SetTone(v == DuelVerdict.Fail ? DieView.Tone.Winner : v == DuelVerdict.Draw ? DieView.Tone.Tie : DieView.Tone.Loser);
+                await Ui.Delay(0.5f * ctx.Speed, ct);
+                return await DuelUi.Finish(ctx, f, v, $"🎲 {first} и {second} → {attackRoll} vs {defenseRoll}");
+            }
+        }
+
+        static async Task Tumble(DuelContext ctx, DieView[] dice, int[] sides, int[] results)
+        {
+            var ct = ctx.Cancellation;
+            float duration = 1.2f * ctx.Speed, t = 0f, nextFace = 0f;
+            var jitter = new System.Random(results[0] * 31 ^ results[1] * 17 ^ results[2] * 7);
             while (t < duration)
             {
                 ct.ThrowIfCancellationRequested();
                 t += Time.unscaledDeltaTime;
-                float k = Mathf.Clamp01(t / duration);
-                // Two fast sweeps that decelerate onto u.
-                float sweep = Mathf.PingPong(k * 3f, 1f);
-                float pos = Mathf.Lerp(sweep, u, k * k);
-                marker.style.left = Length.Percent(pos * 100f);
+                if (t >= nextFace)
+                {
+                    // Faces change slower as the dice settle.
+                    nextFace = t + Mathf.Lerp(0.05f, 0.16f, t / duration);
+                    float wobble = (1f - t / duration) * 25f;
+                    for (int i = 0; i < dice.Length; i++)
+                    {
+                        dice[i].Value = jitter.Next(1, sides[i] + 1).ToString();
+                        dice[i].Tilt = (float)(jitter.NextDouble() * 2 - 1) * wobble;
+                    }
+                }
                 await Awaitable.NextFrameAsync(ct);
             }
-            marker.style.left = Length.Percent(u * 100f);
-
-            return await DuelUi.Finish(ctx, f, win);
+            for (int i = 0; i < dice.Length; i++)
+            {
+                dice[i].Value = results[i].ToString();
+                dice[i].Tilt = 0f;
+            }
         }
     }
 }
