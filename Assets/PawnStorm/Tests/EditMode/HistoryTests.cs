@@ -139,12 +139,12 @@ namespace PawnStorm.Core.Tests
         {
             var r = new RuleSet();
             var g = New(KnightPawn);
-            Assert.AreEqual(3f, Material.Sum(g.Match.Position, Side.White, r));
-            Assert.AreEqual(2f, Material.Advantage(g.Match.Position, Side.White, r));
+            Assert.AreEqual(3f, MaterialBalance.Sum(g.Match.Position, Side.White, r));
+            Assert.AreEqual(2f, MaterialBalance.Advantage(g.Match.Position, Side.White, r));
             Play(g, "e3d5");
-            Assert.AreEqual("+3", Material.FormatAdvantage(Material.Advantage(g.Match.Position, Side.White, r)));
-            CollectionAssert.AreEqual(new[] { PieceType.Pawn }, Material.CapturedBy(g.Turns, Side.White));
-            Assert.AreEqual("", Material.FormatAdvantage(Material.Advantage(g.Match.Position, Side.Black, r)));
+            Assert.AreEqual("+3", MaterialBalance.FormatAdvantage(MaterialBalance.Advantage(g.Match.Position, Side.White, r)));
+            CollectionAssert.AreEqual(new[] { PieceType.Pawn }, MaterialBalance.CapturedBy(g.Turns, Side.White));
+            Assert.AreEqual("", MaterialBalance.FormatAdvantage(MaterialBalance.Advantage(g.Match.Position, Side.Black, r)));
         }
 
         [Test]
@@ -152,16 +152,16 @@ namespace PawnStorm.Core.Tests
         {
             var g = New(KnightPawn);
             Play(g, "e3d5", DuelVerdict.Fail);
-            CollectionAssert.AreEqual(new[] { PieceType.Knight }, Material.CapturedBy(g.Turns, Side.Black));
-            Assert.IsEmpty(Material.CapturedBy(g.Turns, Side.White));
+            CollectionAssert.AreEqual(new[] { PieceType.Knight }, MaterialBalance.CapturedBy(g.Turns, Side.Black));
+            Assert.IsEmpty(MaterialBalance.CapturedBy(g.Turns, Side.White));
         }
 
         [Test]
         public void Material_WoundsCountOnlyWhenEnabled()
         {
             var pos = Fen.Parse("4k3/8/8/8/8/4N3/8/4K3 w - - 0 1 e3:1");
-            Assert.AreEqual(3f, Material.Sum(pos, Side.White, new RuleSet()));
-            Assert.AreEqual(2f, Material.Sum(pos, Side.White, new RuleSet { MaterialCountsWounds = true }));
+            Assert.AreEqual(3f, MaterialBalance.Sum(pos, Side.White, new RuleSet()));
+            Assert.AreEqual(2f, MaterialBalance.Sum(pos, Side.White, new RuleSet { MaterialCountsWounds = true }));
         }
 
         [Test]
@@ -169,13 +169,13 @@ namespace PawnStorm.Core.Tests
         {
             var g = New("4k3/1P6/8/8/8/8/8/4K3 w - - 0 1");
             g.Play(g.Match.LegalMoves.Single(m => m.ToUci() == "b7b8q"));
-            Assert.AreEqual(9f, Material.Sum(g.Match.Position, Side.White, g.Rules));
+            Assert.AreEqual(9f, MaterialBalance.Sum(g.Match.Position, Side.White, g.Rules));
         }
 
         [Test]
         public void Material_GroupedPawnsFirst()
         {
-            var grouped = Material.Grouped(new[] { PieceType.Queen, PieceType.Pawn, PieceType.Knight, PieceType.Pawn });
+            var grouped = MaterialBalance.Grouped(new[] { PieceType.Queen, PieceType.Pawn, PieceType.Knight, PieceType.Pawn });
             CollectionAssert.AreEqual(new[] { (PieceType.Pawn, 2), (PieceType.Knight, 1), (PieceType.Queen, 1) }, grouped);
         }
 

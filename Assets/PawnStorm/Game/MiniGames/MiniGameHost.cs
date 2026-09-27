@@ -1,0 +1,63 @@
+using System.Threading;
+using System.Threading.Tasks;
+using PawnStorm.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace PawnStorm.Game
+{
+    /// <summary>
+    /// <see cref="IDuelInteraction"/> for this device: spawns the mini-game prefab for the chosen resolver,
+    /// lets it run in an overlay layer and hands the verdict back to the session.
+    /// </summary>
+    public sealed class MiniGameHost : IDuelInteraction
+    {
+        readonly MiniGameRegistry _registry;
+        readonly GameAssets _assets;
+        readonly VisualElement _overlay;
+        readonly Transform _parent;
+        readonly Dialogs _dialogs;
+
+        public MiniGameHost(GameAssets assets, VisualElement overlay, Transform parent, Dialogs dialogs)
+        {
+            _assets = assets;
+            _registry = assets.miniGames;
+            _overlay = overlay;
+            _parent = parent;
+            _dialogs = dialogs;
+        }
+
+        public async Task<DuelVerdict> ResolveDuelAsync(DuelRequest request, CancellationToken ct)
+        {
+            GameObject prefab = _registry != null ? _registry.PrefabFor(request.Resolver.Id) : null;
+            if (prefab == null)
+            {
+                Debug.LogWarning($"No mini-game prefab for '{request.Resolver.Id}', rolling instantly.");
+                return InstantResolver.Roll(request.EffectiveChance, request.Random);
+            }
+
+            GameObject instance = Object.Instantiate(prefab, _parent);
+            VisualElement layer = Ui.El("minigame-layer", _overlay);
+            try
+            {
+                var game = instance.GetComponent<IDuelMiniGame>();
+                DuelOutcome outcome = await game.Play(new DuelContext
+                {
+                    Request = request,
+                    Root = layer,
+                    Assets = _assets,
+                    Cancellation = ct,
+                });
+                return outcome.Verdict;
+            }
+            finally
+            {
+                layer.RemoveFromHierarchy();
+                if (instance != null) Object.Destroy(instance);
+            }
+        }
+
+        public Task<PieceType> ChooseDefenderPromotionAsync(Side owner, int square, CancellationToken ct) =>
+            _dialogs.PickPromotion(owner, $"{UiText.SideNom(owner)}: пешка на {Squares.Name(square)} превращается в…", ct);
+    }
+}

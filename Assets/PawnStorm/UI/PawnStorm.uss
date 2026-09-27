@@ -1,0 +1,225 @@
+/* Pawn Storm — dark theme, layout loosely after lichess. */
+
+.app {
+    --bg: #161512;
+    --panel: #262421;
+    --panel-2: #302e2c;
+    --text: #bababa;
+    --text-strong: #e8e6e3;
+    --accent: #629924;
+    --accent-2: #3692e7;
+    --danger: #cc3333;
+    --light: #f0d9b5;
+    --dark: #b58863;
+    background-color: var(--bg);
+    color: var(--text);
+    font-size: 18px;
+    flex-grow: 1;
+}
+
+/* ---------- buttons ---------- */
+.btn {
+    background-color: var(--panel-2);
+    color: var(--text-strong);
+    border-width: 0;
+    border-radius: 4px;
+    padding: 8px 14px;
+    margin: 3px;
+    font-size: 18px;
+    -unity-text-align: middle-center;
+}
+.btn:hover { background-color: #3f3c39; }
+.btn:active { background-color: #4a4744; }
+.btn:disabled { opacity: 0.35; }
+.btn.primary { background-color: var(--accent); color: white; }
+.btn.primary:hover { background-color: #72b22c; }
+
+/* ---------- main menu ---------- */
+.menu-screen { flex-grow: 1; align-items: center; justify-content: center; }
+.menu-card {
+    background-color: var(--panel);
+    border-radius: 8px;
+    padding: 32px 40px;
+    width: 560px;
+    max-width: 95%;
+}
+.menu-title { font-size: 56px; color: var(--text-strong); -unity-font-style: bold; -unity-text-align: middle-center; }
+.menu-subtitle { font-size: 20px; -unity-text-align: middle-center; margin-bottom: 24px; }
+.menu-section { font-size: 16px; margin-top: 8px; margin-bottom: 4px; color: #999; }
+.chips { flex-direction: row; flex-wrap: wrap; margin-bottom: 8px; }
+.chip {
+    background-color: var(--panel-2);
+    color: var(--text-strong);
+    border-width: 2px;
+    border-color: transparent;
+    border-radius: 4px;
+    padding: 8px 12px;
+    margin: 3px;
+    min-width: 72px;
+}
+.chip.selected { border-color: var(--accent); background-color: #3a4a2a; }
+.custom-tc { flex-direction: row; margin-bottom: 12px; }
+.custom-tc > * { flex-grow: 1; }
+.menu-btn { margin-top: 8px; padding: 14px; font-size: 20px; }
+
+/* ---------- game screen ---------- */
+.game-screen { flex-grow: 1; flex-direction: row; padding: 16px; }
+.game-screen.portrait { flex-direction: column; }
+.board-area { flex-grow: 1; flex-shrink: 1; align-items: center; justify-content: center; min-width: 200px; min-height: 200px; }
+.board-wrap { flex-grow: 1; align-self: stretch; align-items: center; justify-content: center; }
+.side-panel { width: 440px; margin-left: 16px; flex-shrink: 0; }
+.game-screen.portrait .side-panel { width: auto; margin-left: 0; margin-top: 12px; flex-grow: 0; height: 45%; }
+
+.board { position: relative; border-radius: 3px; overflow: hidden; }
+.square { position: absolute; width: 12.5%; height: 12.5%; }
+.square.light { background-color: var(--light); }
+.square.dark { background-color: var(--dark); }
+.square.last-move { background-color: rgba(205, 210, 106, 0.8); }
+.square.dark.last-move { background-color: rgba(170, 162, 58, 0.9); }
+.square.selected { background-color: rgba(20, 85, 30, 0.6); }
+.square.hovered { border-width: 3px; border-color: rgba(255, 255, 255, 0.45); }
+.square.in-check { background-color: rgba(230, 40, 40, 0.75); }
+.square.target-capture { border-width: 5px; border-color: rgba(20, 85, 30, 0.65); border-radius: 50%; }
+.square.target { background-color: rgba(20, 85, 30, 0.35); }
+
+.piece {
+    position: absolute;
+    left: 0; top: 0; right: 0; bottom: 0;
+    -unity-background-scale-mode: scale-to-fit;
+}
+.wound-badge {
+    position: absolute;
+    right: 2px; top: 0;
+    font-size: 16px;
+    color: white;
+    background-color: rgba(200, 30, 30, 0.9);
+    border-radius: 8px;
+    padding: 0 4px;
+}
+.coord { position: absolute; font-size: 13px; -unity-font-style: bold; }
+.square.light .coord { color: var(--dark); }
+.square.dark .coord { color: var(--light); }
+.coord-file { right: 3px; bottom: 0; }
+.coord-rank { left: 3px; top: 0; }
+
+/* ---------- player panels ---------- */
+.player-panel { background-color: var(--panel); border-radius: 4px; padding: 8px 12px; margin: 4px 0; }
+.player-panel.active { background-color: #2c2a26; }
+.player-top { flex-direction: row; align-items: center; }
+.status-dot { width: 12px; height: 12px; border-radius: 6px; background-color: #555; margin-right: 10px; }
+.status-dot.active { background-color: var(--accent); }
+.status-dot.thinking { background-color: var(--accent-2); }
+.player-name { flex-grow: 1; font-size: 20px; color: var(--text-strong); }
+.clock {
+    font-size: 34px;
+    color: var(--text-strong);
+    background-color: #1e1d1b;
+    padding: 2px 12px;
+    border-radius: 4px;
+    min-width: 140px;
+    -unity-text-align: middle-right;
+}
+.clock.running { background-color: #3c5a1d; color: white; }
+.clock.low { color: #ff6b6b; }
+.clock.low.running { background-color: #7a1f1f; color: white; }
+.player-bottom { flex-direction: row; align-items: center; min-height: 26px; margin-top: 4px; }
+.captured { flex-direction: row; flex-wrap: wrap; flex-grow: 1; }
+.captured-group { flex-direction: row; margin-right: 6px; }
+.captured-icon { width: 22px; height: 22px; margin-right: -8px; -unity-background-scale-mode: scale-to-fit; }
+.advantage { font-size: 16px; color: #9ac56a; }
+
+/* ---------- moves ---------- */
+.moves-box { flex-grow: 1; background-color: var(--panel); border-radius: 4px; margin: 4px 0; min-height: 120px; }
+.move-list { flex-grow: 1; }
+.move-scroll { flex-grow: 1; }
+.move-row { flex-direction: row; }
+.move-row:hover { background-color: #2e2c29; }
+.move-no { width: 44px; color: #777; background-color: #211f1c; -unity-text-align: middle-center; font-size: 16px; }
+.move-cell { flex-grow: 1; flex-basis: 0; padding: 4px 8px; color: var(--text-strong); font-size: 16px; white-space: normal; }
+.move-cell:hover { background-color: #3a3835; }
+.move-cell.duel { color: #e5c07b; }
+.move-cell.current { background-color: #2f4d63; color: white; }
+.move-cell.empty { color: #555; }
+.nav-row { flex-direction: row; justify-content: center; border-top-width: 1px; border-color: #3a3835; }
+.btn.nav { flex-grow: 1; font-size: 18px; }
+.actions-row { flex-direction: row; }
+.btn.action { flex-grow: 1; font-size: 24px; padding: 6px; }
+
+/* ---------- info ---------- */
+.info-box { background-color: var(--panel); border-radius: 4px; padding: 10px 12px; margin-top: 4px; min-height: 90px; }
+.info-turn { color: var(--text-strong); font-size: 18px; white-space: normal; }
+.info-check { color: #ff6b6b; -unity-font-style: bold; }
+.info-duel { font-size: 15px; white-space: normal; color: #e5c07b; }
+.info-hover { font-size: 15px; white-space: normal; color: #8fc1ff; }
+
+/* ---------- overlay, dialogs ---------- */
+.overlay { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.modal-veil, .minigame-layer {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0;
+    background-color: rgba(0, 0, 0, 0.6);
+    align-items: center; justify-content: center;
+}
+.modal {
+    background-color: var(--panel);
+    border-radius: 8px;
+    padding: 24px;
+    min-width: 360px;
+    max-width: 640px;
+}
+.modal-title { font-size: 26px; color: var(--text-strong); -unity-font-style: bold; margin-bottom: 8px; }
+.modal-text { font-size: 18px; white-space: normal; margin-bottom: 12px; }
+.modal-buttons { flex-direction: column; }
+.promo-row { flex-direction: row; justify-content: center; }
+.promo-btn { width: 96px; height: 96px; background-color: var(--panel-2); border-width: 0; margin: 6px; border-radius: 6px; }
+.promo-btn:hover { background-color: #4a4744; }
+.promo-icon { flex-grow: 1; -unity-background-scale-mode: scale-to-fit; }
+.tooltip {
+    position: absolute;
+    background-color: rgba(20, 20, 20, 0.95);
+    color: var(--text-strong);
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 15px;
+    max-width: 520px;
+    white-space: normal;
+}
+.toast {
+    position: absolute;
+    bottom: 24px; left: 24px;
+    background-color: #2f4d63;
+    color: white;
+    padding: 12px 16px;
+    border-radius: 6px;
+    white-space: normal;
+    max-width: 700px;
+}
+
+/* ---------- duel mini-games ---------- */
+.duel-panel {
+    background-color: var(--panel);
+    border-radius: 10px;
+    padding: 24px 28px;
+    width: 640px;
+    max-width: 95%;
+    align-items: stretch;
+}
+.duel-title { font-size: 30px; color: var(--text-strong); -unity-font-style: bold; -unity-text-align: middle-center; }
+.duel-vs { flex-direction: row; justify-content: center; align-items: center; margin: 8px 0; }
+.duel-piece { width: 96px; height: 96px; -unity-background-scale-mode: scale-to-fit; }
+.duel-vs-mark { font-size: 40px; margin: 0 24px; color: #e5c07b; }
+.duel-breakdown { white-space: normal; -unity-text-align: middle-center; margin-bottom: 12px; font-size: 16px; }
+.chance-bar { height: 44px; background-color: #8a2d2d; border-radius: 6px; overflow: hidden; flex-direction: row; }
+.chance-attack { background-color: #4f7f23; height: 100%; justify-content: center; }
+.chance-label { color: white; -unity-font-style: bold; -unity-text-align: middle-center; }
+.chance-marker {
+    position: absolute;
+    top: -2px; bottom: -2px;
+    width: 6px;
+    margin-left: -3px;
+    background-color: white;
+    border-radius: 3px;
+}
+.duel-status { font-size: 24px; -unity-text-align: middle-center; margin: 14px 0 6px 0; color: var(--text-strong); }
+.duel-status.win { color: #9ac56a; }
+.duel-status.lose { color: #ff6b6b; }
+.duel-roll { font-size: 22px; padding: 12px; }

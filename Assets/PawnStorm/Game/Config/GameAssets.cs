@@ -1,0 +1,29 @@
+using PawnStorm.Core;
+using UnityEngine;
+using UnityEngine.TextCore.Text;
+using UnityEngine.UIElements;
+
+namespace PawnStorm.Game
+{
+    /// <summary>Every asset the runtime needs, in one place (created by Pawn Storm ▸ Setup).</summary>
+    [CreateAssetMenu(menuName = "Pawn Storm/Game Assets", fileName = "GameAssets")]
+    public sealed class GameAssets : ScriptableObject
+    {
+        [Tooltip("Pawn, Knight, Bishop, Rook, Queen, King")]
+        public Texture2D[] whitePieces = new Texture2D[6];
+        [Tooltip("Pawn, Knight, Bishop, Rook, Queen, King")]
+        public Texture2D[] blackPieces = new Texture2D[6];
+        public FontAsset font;
+        public FontAsset boldFont;
+        public StyleSheet styles;
+        public RulesConfig rules;
+        public MiniGameRegistry miniGames;
+
+        public Texture2D Piece(PieceType type, Side side)
+        {
+            if (type == PieceType.None) return null;
+            Texture2D[] set = side == Side.White ? whitePieces : blackPieces;
+            return set[(int)type - 1];
+        }
+    }
+}

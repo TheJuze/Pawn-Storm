@@ -1,0 +1,102 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace PawnStorm.Core
+{
+    public enum PlayerKind { Human, AI, Remote }
+
+    public sealed class PlayerInfo
+    {
+        public string Name;
+        public PlayerKind Kind;
+
+        public PlayerInfo(string name, PlayerKind kind)
+        {
+            Name = name;
+            Kind = kind;
+        }
+    }
+
+    public enum SessionPhase { AwaitingMove, Dueling, AwaitingPromotion, AiThinking, GameOver }
+
+    /// <summary>Everything a mini-game needs to decide one duel.</summary>
+    public sealed class DuelRequest
+    {
+        public Move Move;
+        public Side AttackerSide;
+        public Piece Attacker;
+        public Piece Defender;
+        public DuelBreakdown Breakdown;
+        public IDuelResolver Resolver;
+        /// <summary>Chance shown to the players and used by the mini-game.</summary>
+        public float EffectiveChance;
+        public PlayerKind AttackerKind;
+        public PlayerKind DefenderKind;
+        public IRandom Random;
+        public bool AnimationsFast;
+        public bool HideSeekAutoPlaceForHuman;
+        /// <summary>Both sides are humans on one device (hide-and-seek shows a "pass the device" screen).</summary>
+        public bool SameDevice;
+        /// <summary>The mini-game reports whose choice it is waiting for (null = nobody); drives ClockDuringDuel.ActorPays.</summary>
+        public Action<Side?> SetActor;
+    }
+
+    /// <summary>
+    /// UI (or network) side of duels. The session asks, and gets a finished result back: in a future online mode
+    /// the host/server decides and the UI just shows it.
+    /// </summary>
+    public interface IDuelInteraction
+    {
+        Task<DuelVerdict> ResolveDuelAsync(DuelRequest request, CancellationToken ct);
+
+        /// <summary>A failed attack promotes the defender's pawn on <paramref name="square"/>; its owner picks the piece.</summary>
+        Task<PieceType> ChooseDefenderPromotionAsync(Side owner, int square, CancellationToken ct);
+    }
+
+    /// <summary>
+    /// One game as the UI sees it: intents in, state and a <see cref="Changed"/> event out.
+    /// Implementations: <see cref="LocalHotSeatSession"/>, VsAISession; later OnlineSession without touching Core/UI.
+    /// </summary>
+    public interface IGameSession
+    {
+        GameRecord Record { get; }
+        Match Match { get; }
+        RuleSet Rules { get; }
+        ChessClock Clock { get; }
+        SessionPhase Phase { get; }
+        PlayerInfo Player(Side side);
+
+        /// <summary>Latest attempt that had a duel, or null.</summary>
+        PlyRecord LastDuel { get; }
+        /// <summary>Side that must answer a draw offer, or null.</summary>
+        Side? PendingDrawOfferTo { get; }
+        /// <summary>Side that must answer a takeback request, or null.</summary>
+        Side? PendingTakebackTo { get; }
+
+        /// <summary>Raised after any state change (move, duel phase, offer, clock start/stop, game end).</summary>
+        event Action Changed;
+
+        /// <summary>Can <paramref name="side"/> move right now from this device?</summary>
+        bool CanMove(Side side);
+        /// <summary>Plays a legal move, running a duel if needed. Returns false if the move was rejected or became stale.</summary>
+        Task<bool> SubmitMove(Move move);
+        /// <summary>Attack chance the UI shows for a capture (mini-game effective chance when known).</summary>
+        float PreviewChance(Move capture);
+
+        bool CanOfferDraw(Side side);
+        void OfferDraw(Side side);
+        void RespondDraw(bool accept);
+
+        bool CanRequestTakeback(Side side);
+        void RequestTakeback(Side side);
+        void RespondTakeback(bool accept);
+
+        bool CanAbort { get; }
+        void Abort();
+        void Resign(Side side);
+
+        /// <summary>Call every frame: detects a fallen flag.</summary>
+        void Tick();
+    }
+}

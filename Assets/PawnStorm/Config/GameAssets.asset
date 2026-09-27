@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 18bd8f4aef16f2243b8bb15cab10f6ee, type: 3}
+  m_Name: GameAssets
+  m_EditorClassIdentifier: PawnStorm.Game::PawnStorm.Game.GameAssets
+  whitePieces:
+  - {fileID: 2800000, guid: 8931be012a5d31b488a3fcfc992ca197, type: 3}
+  - {fileID: 2800000, guid: 917dce63db889754dbc508fc01184db1, type: 3}
+  - {fileID: 2800000, guid: 5a73afdeb6a14da46bdb4f7f43821a4f, type: 3}
+  - {fileID: 2800000, guid: 36908c99490776241b6b04ed04184f7b, type: 3}
+  - {fileID: 2800000, guid: df2979527857e0a439a2cd2dbe5a0066, type: 3}
+  - {fileID: 2800000, guid: 1b14de0e1e0ced642a9d2f7efb9a5e8e, type: 3}
+  blackPieces:
+  - {fileID: 2800000, guid: 16d74236121c2a64c9383eec85cff732, type: 3}
+  - {fileID: 2800000, guid: e304a27f7e1ebe14690c499d5009da3e, type: 3}
+  - {fileID: 2800000, guid: ae10ea1d7d1355749811e750f5199808, type: 3}
+  - {fileID: 2800000, guid: 1f823412c39fb7245a7084d94ad9bd70, type: 3}
+  - {fileID: 2800000, guid: 43e0945472073564aa756fe88457f144, type: 3}
+  - {fileID: 2800000, guid: 2c13759128a331749b56162ec6c037b2, type: 3}
+  font: {fileID: 11400000, guid: 2bd78e42412f1ee47ab713be1cf835a0, type: 2}
+  boldFont: {fileID: 11400000, guid: 9758f467082c06749baba16e036ee0cc, type: 2}
+  styles: {fileID: 7433441132597879392, guid: 0882cb0dfe93d444aaf5d7de5d34165e, type: 3}
+  rules: {fileID: 11400000, guid: 92e26216140904e4b85c3553cb8f3689, type: 2}
+  miniGames: {fileID: 11400000, guid: 810627efed169a14a9fc019fc9f7d13c, type: 2}

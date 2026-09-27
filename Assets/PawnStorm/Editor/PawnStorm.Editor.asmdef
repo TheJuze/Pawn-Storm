@@ -1,0 +1,19 @@
+{
+    "name": "PawnStorm.Editor",
+    "rootNamespace": "PawnStorm.EditorTools",
+    "references": [
+        "PawnStorm.Core",
+        "PawnStorm.Game"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

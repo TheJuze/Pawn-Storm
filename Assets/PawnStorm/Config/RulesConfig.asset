@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 25f86dbf89ba4b7409d40cfb7cdf055c, type: 3}
+  m_Name: RulesConfig
+  m_EditorClassIdentifier: PawnStorm.Game::PawnStorm.Game.RulesConfig
+  rules:
+    PawnPower: 1
+    KnightPower: 3
+    BishopPower: 3
+    RookPower: 5
+    QueenPower: 9
+    KingAttackPower: 4
+    UnderdogK: 0.5
+    DefenderSupportPerPiece: 1
+    DefenderSupportCap: 3
+    PressurePerPiece: 1
+    PressureCap: 3
+    SupportMode: 0
+    SupportFactor: 0.25
+    IgnorePinsForSupport: 1
+    MinChance: 0.05
+    FailedAttackOutcome: 0
+    RiskyCapturePolicy: 0
+    CheckEscapeRule: 0
+    MiniGameMode: 0
+    MiniGameId: instant
+    HideSeekAutoPlaceForHuman: 0
+    AnimationsFast: 0
+    ClockDuringDuel: 0
+    TakebackDuelPolicy: 0
+    TakebackLimitVsAI: -1
+    MaterialCountsWounds: 0
+    DuelsEnabled: 1

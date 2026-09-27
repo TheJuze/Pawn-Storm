@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Independent review of the current change by ChatGPT (Codex CLI), read-only.
-# Usage: tools/ai/codex-review.sh "<task description>" [base-ref]
-#   base-ref defaults to HEAD. Output: Codex's final review on stdout,
+# Usage: tools/ai/codex-review.sh "<task description>" [base-ref] [paths]
+#   base-ref defaults to HEAD; paths (space-separated) limits the review to part of the tree,
+#   e.g. "Assets/PawnStorm/Game Assets/PawnStorm/Editor". Output: Codex's final review on stdout,
 #   also saved to Temp/ai/codex-review.md.
 set -euo pipefail
 
-TASK="${1:?usage: codex-review.sh \"<task>\" [base-ref]}"
+TASK="${1:?usage: codex-review.sh \"<task>\" [base-ref] [paths]}"
 BASE="${2:-HEAD}"
+read -r -a PATHS <<< "${3:-Assets Packages ProjectSettings}"
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 
@@ -23,9 +25,9 @@ mkdir -p "$OUT_DIR"
 # Collect the change: tracked diff vs base + new untracked files (Unity .meta excluded).
 {
   if git rev-parse --verify -q "$BASE" >/dev/null; then
-    git --no-pager diff "$BASE" -- . ':(exclude)*.meta'
+    git --no-pager diff "$BASE" -- "${PATHS[@]}" ':(exclude)*.meta'
   fi
-  git ls-files --others --exclude-standard -- Assets Packages ProjectSettings \
+  git ls-files --others --exclude-standard -- "${PATHS[@]}" \
     | grep -v '\.meta$' \
     | while read -r f; do git --no-pager diff --no-index /dev/null "$f" || true; done
 } > "$OUT_DIR/change.diff"

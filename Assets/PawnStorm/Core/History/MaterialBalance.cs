@@ -4,7 +4,7 @@ using System.Globalization;
 namespace PawnStorm.Core
 {
     /// <summary>Material balance (+N) and captured-piece lists for the player panels.</summary>
-    public static class Material
+    public static class MaterialBalance
     {
         static readonly PieceType[] DisplayOrder = { PieceType.Pawn, PieceType.Knight, PieceType.Bishop, PieceType.Rook, PieceType.Queen };
 

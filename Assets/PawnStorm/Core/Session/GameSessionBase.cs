@@ -1,0 +1,382 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace PawnStorm.Core
+{
+    /// <summary>
+    /// Shared game flow (PLAN R6): phases, duels through <see cref="IDuelInteraction"/>, clock control, draw offers,
+    /// takebacks, resign/abort, flag detection. Every async step checks a version number; a result that arrives after
+    /// takeback, resignation, abort or timeout is discarded.
+    /// Default behaviour = two humans on one device; subclasses override the request/offer hooks.
+    /// </summary>
+    public abstract class GameSessionBase : IGameSession
+    {
+        /// <summary>A side may offer a draw again only this many half-moves (3 moves) after its previous offer.</summary>
+        public const int DrawOfferCooldownPlies = 6;
+
+        protected readonly IDuelInteraction Duels;
+        protected readonly IRandom Random;
+        readonly IReadOnlyList<IDuelResolver> _resolvers;
+        readonly PlayerInfo[] _players;
+        readonly int[] _lastDrawOfferPly = { int.MinValue / 2, int.MinValue / 2 };
+        readonly bool[] _takebackBlocked = new bool[2];
+        Side _takebackRequester;
+        int _version;
+        int _duelCounter;
+        /// <summary>Id of the duel whose mini-game may currently report actors (0 = none).</summary>
+        int _activeDuel;
+        CancellationTokenSource _cts = new CancellationTokenSource();
+
+        public GameRecord Record { get; }
+        public Match Match => Record.Match;
+        public RuleSet Rules => Record.Rules;
+        public ChessClock Clock { get; }
+        public SessionPhase Phase { get; private set; }
+        public PlyRecord LastDuel { get; private set; }
+        public Side? PendingDrawOfferTo { get; protected set; }
+        public Side? PendingTakebackTo { get; protected set; }
+        public event Action Changed;
+
+        /// <summary>Clocks run only once both sides have made their first move (as on lichess).</summary>
+        public bool ClockStarted => Record.BothSidesMoved;
+
+        protected GameSessionBase(RuleSet rules, PlayerInfo white, PlayerInfo black, TimeControl timeControl, ITimeSource time,
+                                  IRandom random, IDuelInteraction duels, IReadOnlyList<IDuelResolver> resolvers, Position start = null)
+        {
+            Record = new GameRecord(rules, start);
+            _players = new[] { white, black };
+            Clock = new ChessClock(timeControl, time);
+            Random = random ?? throw new ArgumentNullException(nameof(random));
+            Duels = duels ?? throw new ArgumentNullException(nameof(duels));
+            _resolvers = resolvers ?? new IDuelResolver[] { new InstantResolver() };
+            Phase = Match.Status.IsOver ? SessionPhase.GameOver : SessionPhase.AwaitingMove;
+        }
+
+        public PlayerInfo Player(Side side) => _players[(int)side];
+
+        protected bool IsHuman(Side side) => Player(side).Kind == PlayerKind.Human;
+
+        /// <summary>Both players are humans sharing this device.</summary>
+        protected virtual bool SameDevice => IsHuman(Side.White) && IsHuman(Side.Black);
+
+        public virtual bool CanMove(Side side) =>
+            Phase == SessionPhase.AwaitingMove && Match.Position.SideToMove == side && IsHuman(side);
+
+        public Task<bool> SubmitMove(Move move)
+        {
+            Side side = Match.Position.SideToMove;
+            if (!CanMove(side) || !Match.IsLegal(move)) return Task.FromResult(false);
+            return PlayMove(move);
+        }
+
+        public float PreviewChance(Move capture)
+        {
+            DuelBreakdown b = Match.Preview(capture);
+            if (b.IsAutoSuccess) return 1f;
+            IDuelResolver r = DuelResolvers.Preferred(Rules, _resolvers);
+            return r != null ? r.EffectiveChance(b.Chance) : b.Chance;
+        }
+
+        /// <summary>Plays a legal move for the side to move (humans via <see cref="SubmitMove"/>, AI directly).</summary>
+        protected async Task<bool> PlayMove(Move move)
+        {
+            if (Phase == SessionPhase.GameOver || FlagFell() || !Match.IsLegal(move)) return false;
+            int version = _version;
+            CancellationToken ct = _cts.Token;
+            Side mover = Match.Position.SideToMove;
+            ClockSnapshot clockBefore = Clock.Snapshot();
+
+            DuelVerdict verdict = DuelVerdict.Success;
+            PieceType defenderPromotion = PieceType.Queen;
+            float? chance = null;
+
+            if (Match.NeedsDuel(move))
+            {
+                DuelBreakdown breakdown = Match.Preview(move);
+                if (Rules.TakebackDuelPolicy == TakebackDuelPolicy.ReplayRecorded
+                    && Record.Ledger.TryGet(Match.Position.Hash, move, out DuelLedger.Entry recorded))
+                {
+                    verdict = recorded.Verdict;
+                    defenderPromotion = recorded.DefenderPromotion;
+                    chance = recorded.Chance;
+                }
+                else
+                {
+                    IDuelResolver resolver = DuelResolvers.Pick(Rules, _resolvers, Random);
+                    chance = resolver.EffectiveChance(breakdown.Chance);
+                    var request = new DuelRequest
+                    {
+                        Move = move,
+                        AttackerSide = mover,
+                        Attacker = Match.Position[move.From],
+                        Defender = Match.Position[move.VictimSquare],
+                        Breakdown = breakdown,
+                        Resolver = resolver,
+                        EffectiveChance = chance.Value,
+                        AttackerKind = Player(mover).Kind,
+                        DefenderKind = Player(mover.Opponent()).Kind,
+                        Random = Random,
+                        AnimationsFast = Rules.AnimationsFast,
+                        HideSeekAutoPlaceForHuman = Rules.HideSeekAutoPlaceForHuman,
+                        SameDevice = SameDevice,
+                    };
+                    int duelId = ++_duelCounter;
+                    _activeDuel = duelId;
+                    request.SetActor = actor => OnDuelActor(version, duelId, actor);
+
+                    SetPhase(SessionPhase.Dueling);
+                    OnDuelActor(version, duelId, mover);
+                    try
+                    {
+                        verdict = await Duels.ResolveDuelAsync(request, ct);
+                        if (_activeDuel == duelId) _activeDuel = 0; // late SetActor calls from this mini-game are ignored from now on
+                        if (IsStale(version) || FlagFell()) return false;
+
+                        if (verdict == DuelVerdict.Fail && Match.DefenderWouldPromote(move))
+                        {
+                            Side owner = mover.Opponent();
+                            Clock.Pause(); // spec: clocks stand while the owner picks
+                            SetPhase(SessionPhase.AwaitingPromotion);
+                            defenderPromotion = IsHuman(owner)
+                                ? await Duels.ChooseDefenderPromotionAsync(owner, move.From, ct)
+                                : PieceType.Queen;
+                            if (IsStale(version)) return false;
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return false; // game ended or position changed while the duel was open
+                    }
+                    finally
+                    {
+                        if (_activeDuel == duelId) _activeDuel = 0;
+                    }
+                }
+            }
+
+            bool clockWasRunning = ClockStarted;
+            PlyRecord ply = Record.Play(move, verdict, defenderPromotion, chance, clockBefore);
+            if (ply.Turn.HadDuel) LastDuel = ply;
+
+            if (ply.Turn.TurnPassed)
+            {
+                _takebackBlocked[(int)mover.Opponent()] = false; // "blocked until the opponent's next move"
+                // Moving instead of answering declines; the offering side's own move keeps the offer open.
+                if (PendingDrawOfferTo == mover) PendingDrawOfferTo = null;
+                if (PendingTakebackTo == mover) PendingTakebackTo = null;
+            }
+            UpdateClockAfter(ply.Turn, mover, clockWasRunning);
+
+            if (Match.Status.IsOver) EnterGameOver();
+            else SetPhase(SessionPhase.AwaitingMove, notify: false);
+            RaiseChanged();
+            if (!Match.Status.IsOver) OnPositionReady();
+            return true;
+        }
+
+        void UpdateClockAfter(TurnResult t, Side mover, bool clockWasRunning)
+        {
+            if (Match.Status.IsOver || !ClockStarted) { Clock.Pause(); return; }
+            if (!t.TurnPassed) Clock.Run(mover);                      // MustMoveAgain: same side keeps thinking
+            else if (clockWasRunning) Clock.CompleteTurn(mover);      // increment once per finished turn
+            else Clock.Run(mover.Opponent());                         // clocks start now, no increment for the opening move
+        }
+
+        void OnDuelActor(int version, int duelId, Side? actor)
+        {
+            if (IsStale(version) || duelId != _activeDuel || !ClockStarted) return;
+            if (Rules.ClockDuringDuel == ClockDuringDuel.Paused || actor == null) Clock.Pause();
+            else Clock.Run(actor.Value);
+            RaiseChanged();
+        }
+
+        /// <summary>Hook for subclasses: called when a new position awaits a move (AI starts thinking here).</summary>
+        protected virtual void OnPositionReady() { }
+
+        // ---- draw offers ----
+
+        public virtual bool CanOfferDraw(Side side) =>
+            Phase != SessionPhase.GameOver && PendingDrawOfferTo == null
+            && PlyCount - _lastDrawOfferPly[(int)side] >= DrawOfferCooldownPlies;
+
+        public void OfferDraw(Side side)
+        {
+            if (!CanOfferDraw(side)) return;
+            _lastDrawOfferPly[(int)side] = PlyCount;
+            HandleDrawOffer(side);
+        }
+
+        /// <summary>Default: the other human gets an Accept/Decline dialog.</summary>
+        protected virtual void HandleDrawOffer(Side from)
+        {
+            PendingDrawOfferTo = from.Opponent();
+            RaiseChanged();
+        }
+
+        public void RespondDraw(bool accept)
+        {
+            if (PendingDrawOfferTo == null || FlagFell()) return; // a fallen flag outranks the agreement
+            PendingDrawOfferTo = null;
+            if (accept) Finish(GameStatus.Draw(GameEndReason.DrawAgreement));
+            else RaiseChanged();
+        }
+
+        // ---- takebacks ----
+
+        /// <summary>Turns to undo so that <paramref name="side"/>'s last move is taken back (0 = nothing to undo).</summary>
+        public int TakebackCount(Side side)
+        {
+            IReadOnlyList<TurnRecord> turns = Record.Turns;
+            for (int i = turns.Count - 1, n = 1; i >= 0; i--, n++)
+                if (turns[i].Side == side && turns[i].Completed) return n;
+            return 0;
+        }
+
+        public virtual bool CanRequestTakeback(Side side)
+        {
+            if (Phase != SessionPhase.AwaitingMove || _takebackBlocked[(int)side] || PendingTakebackTo != null) return false;
+            int n = TakebackCount(side);
+            return n > 0 && Record.CanTakeBack(n, Rules.TakebackDuelPolicy);
+        }
+
+        public void RequestTakeback(Side side)
+        {
+            if (!CanRequestTakeback(side)) return;
+            HandleTakebackRequest(side);
+        }
+
+        /// <summary>Default: the other human gets an Accept/Decline dialog.</summary>
+        protected virtual void HandleTakebackRequest(Side from)
+        {
+            _takebackRequester = from;
+            PendingTakebackTo = from.Opponent();
+            RaiseChanged();
+        }
+
+        public void RespondTakeback(bool accept)
+        {
+            if (PendingTakebackTo == null || FlagFell()) return; // a fallen flag cannot be undone
+            PendingTakebackTo = null;
+            if (accept) DoTakeback(_takebackRequester);
+            else
+            {
+                _takebackBlocked[(int)_takebackRequester] = true;
+                RaiseChanged();
+            }
+        }
+
+        protected void DoTakeback(Side side)
+        {
+            int n = TakebackCount(side);
+            if (n == 0 || !Record.CanTakeBack(n, Rules.TakebackDuelPolicy)) return;
+            Invalidate();
+            ClockSnapshot? clocks = Record.TakeBack(n);
+            if (clocks.HasValue) Clock.Restore(clocks.Value);
+            if (!ClockStarted) Clock.Pause();
+            LastDuel = FindLastDuel();
+            PendingDrawOfferTo = null;
+            SetPhase(SessionPhase.AwaitingMove, notify: false);
+            RaiseChanged();
+            OnPositionReady();
+        }
+
+        PlyRecord FindLastDuel()
+        {
+            IReadOnlyList<TurnRecord> turns = Record.Turns;
+            for (int i = turns.Count - 1; i >= 0; i--)
+                for (int j = turns[i].Attempts.Count - 1; j >= 0; j--)
+                    if (turns[i].Attempts[j].Turn.HadDuel) return turns[i].Attempts[j];
+            return null;
+        }
+
+        // ---- ending the game ----
+
+        public bool CanAbort => Phase != SessionPhase.GameOver && !Record.BothSidesMoved;
+
+        public void Abort()
+        {
+            if (!FlagFell() && CanAbort) Finish(GameStatus.Draw(GameEndReason.Aborted));
+        }
+
+        public void Resign(Side side)
+        {
+            if (!FlagFell()) Finish(GameStatus.Win(side.Opponent(), GameEndReason.Resignation));
+        }
+
+        public void Tick() => FlagFell();
+
+        /// <summary>Ends the game if a clock has run out (judged on the current, unchanged position). True if the game is over.</summary>
+        bool FlagFell()
+        {
+            if (Phase == SessionPhase.GameOver) return true;
+            Side? flagged = Clock.Flagged;
+            if (!flagged.HasValue) return false;
+            Finish(ChessClock.TimeoutStatus(Match.Position, flagged.Value));
+            return true;
+        }
+
+        protected void Finish(GameStatus status)
+        {
+            if (Phase == SessionPhase.GameOver) return;
+            Record.Finish(status);
+            EnterGameOver();
+            RaiseChanged();
+        }
+
+        void EnterGameOver()
+        {
+            Invalidate();
+            Clock.Pause();
+            PendingDrawOfferTo = null;
+            PendingTakebackTo = null;
+            Phase = SessionPhase.GameOver;
+        }
+
+        // ---- plumbing ----
+
+        protected int PlyCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (TurnRecord t in Record.Turns) if (t.Completed) n++;
+                return n;
+            }
+        }
+
+        /// <summary>Cancels in-flight duels/searches; their results will be ignored.</summary>
+        protected void Invalidate()
+        {
+            _version++;
+            _cts.Cancel();
+            _cts.Dispose();
+            _cts = new CancellationTokenSource();
+        }
+
+        protected bool IsStale(int version) => version != _version || Phase == SessionPhase.GameOver;
+        protected int Version => _version;
+        protected CancellationToken Cancellation => _cts.Token;
+
+        protected void SetPhase(SessionPhase phase, bool notify = true)
+        {
+            Phase = phase;
+            if (notify) RaiseChanged();
+        }
+
+        protected void RaiseChanged() => Changed?.Invoke();
+    }
+
+    /// <summary>Two humans on one device: takebacks and draws are requests the other player answers.</summary>
+    public sealed class LocalHotSeatSession : GameSessionBase
+    {
+        public LocalHotSeatSession(RuleSet rules, TimeControl timeControl, ITimeSource time, IRandom random,
+                                   IDuelInteraction duels, IReadOnlyList<IDuelResolver> resolvers = null,
+                                   string whiteName = "Белые", string blackName = "Чёрные", Position start = null)
+            : base(rules, new PlayerInfo(whiteName, PlayerKind.Human), new PlayerInfo(blackName, PlayerKind.Human),
+                   timeControl, time, random, duels, resolvers, start)
+        {
+        }
+    }
+}
