@@ -37,8 +37,15 @@ namespace PawnStorm.EditorTools
 
             var rules = LoadOrCreate<RulesConfig>(ConfigDir + "/RulesConfig.asset");
             var registry = LoadOrCreate<MiniGameRegistry>(ConfigDir + "/MiniGameRegistry.asset");
-            GameObject instant = CreateMiniGamePrefab<InstantMiniGame>("InstantMiniGame");
-            if (!registry.prefabs.Contains(instant)) registry.prefabs.Add(instant);
+            GameObject[] miniGames =
+            {
+                CreateMiniGamePrefab<InstantMiniGame>("InstantMiniGame"),
+                CreateMiniGamePrefab<HideSeekMiniGame>("HideSeekMiniGame"),
+                CreateMiniGamePrefab<WheelMiniGame>("WheelMiniGame"),
+                CreateMiniGamePrefab<CardsMiniGame>("CardsMiniGame"),
+            };
+            foreach (GameObject g in miniGames)
+                if (!registry.prefabs.Contains(g)) registry.prefabs.Add(g);
             registry.prefabs.RemoveAll(p => p == null);
             EditorUtility.SetDirty(registry);
 
@@ -106,8 +113,25 @@ namespace PawnStorm.EditorTools
             FontAsset symbols2 = LoadOrCreateFont("NotoSansSymbols2-Regular", null);
             FontAsset main = LoadOrCreateFont("NotoSans-Regular", null);
             main.fallbackFontAssetTable = new List<FontAsset> { symbols2, symbols, math };
-            EditorUtility.SetDirty(main);
+
+            // Pre-fill the dynamic atlases with everything the UI uses, so playing the game
+            // does not keep rewriting the font assets (and the git diff) glyph by glyph.
+            main.TryAddCharacters(TextCharacters, out _);
+            foreach (FontAsset fallback in main.fallbackFontAssetTable) fallback.TryAddCharacters(SymbolCharacters, out _);
+            foreach (FontAsset fa in new[] { main, symbols2, symbols, math }) EditorUtility.SetDirty(fa);
             return main;
+        }
+
+        static readonly string TextCharacters = BuildTextCharacters();
+        const string SymbolCharacters = "✓✗⇄↩†⚕⚔▼⏮◀▶⏭↶✖½⚑≡∞…×−→←·—–«»№🗡🛡";
+
+        static string BuildTextCharacters()
+        {
+            var sb = new System.Text.StringBuilder();
+            for (char c = ' '; c <= '~'; c++) sb.Append(c);
+            for (char c = 'А'; c <= 'я'; c++) sb.Append(c);
+            sb.Append("Ёё…—–«»№·×−→←½∞");
+            return sb.ToString();
         }
 
         static FontAsset LoadOrCreateFont(string fileName, FontAsset fallbackFrom)

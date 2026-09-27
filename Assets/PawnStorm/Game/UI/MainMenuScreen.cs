@@ -34,19 +34,19 @@ namespace PawnStorm.Game
             Ui.Btn("Своё", () => Select(Custom), "chip", _chips);
 
             VisualElement custom = Ui.El("custom-tc", card);
-            _customMinutes = new IntegerField("Минуты") { value = 7 };
-            _customIncrement = new IntegerField("Добавка, с") { value = 3 };
+            _customMinutes = new IntegerField("Минуты") { value = app.Settings.customMinutes };
+            _customIncrement = new IntegerField("Добавка, с") { value = app.Settings.customIncrement };
             custom.Add(_customMinutes);
             custom.Add(_customIncrement);
 
             Ui.Btn("Вдвоём на одном устройстве", StartHotSeat, "btn primary menu-btn", card);
             Button ai = Ui.Btn("Против ИИ (этап 6)", null, "btn menu-btn", card);
             ai.SetEnabled(false);
-            Button settings = Ui.Btn("Настройки (этап 5)", null, "btn menu-btn", card);
-            settings.SetEnabled(false);
+            Ui.Btn("Настройки", _app.ShowSettings, "btn menu-btn", card);
             Ui.Btn("Выход", Application.Quit, "btn menu-btn", card);
 
-            Select(_selected);
+            int saved = app.Settings.timeControlIndex;
+            Select(saved >= 0 && saved < TimeControl.Presets.Length ? saved : Custom);
         }
 
         void Select(int index)
@@ -72,12 +72,21 @@ namespace PawnStorm.Game
 
         void StartHotSeat()
         {
+            RememberTimeControl();
             _app.StartGame(new GameConfig
             {
                 Mode = GameMode.HotSeat,
                 TimeControl = SelectedTimeControl(),
                 Rules = _app.CreateRules(),
             });
+        }
+
+        void RememberTimeControl()
+        {
+            _app.Settings.timeControlIndex = _selected;
+            _app.Settings.customMinutes = _customMinutes.value;
+            _app.Settings.customIncrement = _customIncrement.value;
+            _app.SaveSettings();
         }
 
         public void Tick() { }

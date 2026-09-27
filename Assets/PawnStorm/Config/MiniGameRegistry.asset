@@ -14,3 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: PawnStorm.Game::PawnStorm.Game.MiniGameRegistry
   prefabs:
   - {fileID: 7634309313034719878, guid: 01c50be7ba9f33e46a2350df7efcfcec, type: 3}
+  - {fileID: 7590931668180294134, guid: 6e95da5453aabc4459b5754f66490a66, type: 3}
+  - {fileID: 2469891647095344227, guid: 2ecbaa1e6576ee14ea7f956604ed6fa7, type: 3}
+  - {fileID: 61581019282248845, guid: d3545e21dbbda3e459cd675593a8ec0c, type: 3}

@@ -61,6 +61,37 @@ namespace PawnStorm.Core
 
         public RuleSet Clone() => (RuleSet)MemberwiseClone();
 
+        /// <summary>Clamps every value into a sane range (user input, old or hand-edited settings files).</summary>
+        public RuleSet Sanitize()
+        {
+            PawnPower = Clamp(PawnPower, 0.1f, 100f);
+            KnightPower = Clamp(KnightPower, 0.1f, 100f);
+            BishopPower = Clamp(BishopPower, 0.1f, 100f);
+            RookPower = Clamp(RookPower, 0.1f, 100f);
+            QueenPower = Clamp(QueenPower, 0.1f, 100f);
+            KingAttackPower = Clamp(KingAttackPower, 0.1f, 100f);
+            UnderdogK = Clamp(UnderdogK, 0f, 1f);
+            DefenderSupportPerPiece = Clamp(DefenderSupportPerPiece, 0f, 100f);
+            DefenderSupportCap = Clamp(DefenderSupportCap, 0f, 100f);
+            PressurePerPiece = Clamp(PressurePerPiece, 0f, 100f);
+            PressureCap = Clamp(PressureCap, 0f, 100f);
+            SupportFactor = Clamp(SupportFactor, 0f, 10f);
+            MinChance = Clamp(MinChance, 0f, 0.49f);
+            if (string.IsNullOrEmpty(MiniGameId)) MiniGameId = InstantResolver.IdValue;
+            if (TakebackLimitVsAI < -1) TakebackLimitVsAI = -1;
+            SupportMode = Defined(SupportMode, SupportMode.Flat);
+            FailedAttackOutcome = Defined(FailedAttackOutcome, FailedAttackOutcome.WinnerTakesSquare);
+            RiskyCapturePolicy = Defined(RiskyCapturePolicy, RiskyCapturePolicy.Forbid);
+            CheckEscapeRule = Defined(CheckEscapeRule, CheckEscapeRule.AutoSuccess);
+            MiniGameMode = Defined(MiniGameMode, MiniGameMode.Specific);
+            ClockDuringDuel = Defined(ClockDuringDuel, ClockDuringDuel.Paused);
+            TakebackDuelPolicy = Defined(TakebackDuelPolicy, TakebackDuelPolicy.ReplayRecorded);
+            return this;
+        }
+
+        static float Clamp(float v, float min, float max) => float.IsNaN(v) ? min : Math.Min(max, Math.Max(min, v));
+        static T Defined<T>(T value, T fallback) where T : struct, Enum => Enum.IsDefined(typeof(T), value) ? value : fallback;
+
         public float BasePower(PieceType t) => t switch
         {
             PieceType.Pawn => PawnPower,

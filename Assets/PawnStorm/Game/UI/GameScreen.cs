@@ -75,7 +75,7 @@ namespace PawnStorm.Game
 
             VisualElement boardArea = Ui.El("board-area", Root);
             VisualElement boardWrap = Ui.El("board-wrap", boardArea);
-            _board = new BoardView(_assets);
+            _board = new BoardView(_assets) { ShowCoordinates = app.Settings.coordinates };
             boardWrap.Add(_board);
             boardWrap.RegisterCallback<GeometryChangedEvent>(e =>
             {
@@ -137,8 +137,7 @@ namespace PawnStorm.Game
 
         IGameSession CreateSession(GameConfig c, IDuelInteraction host)
         {
-            var resolvers = _assets.miniGames != null ? _assets.miniGames.Resolvers() : new List<IDuelResolver>();
-            if (resolvers.Count == 0) resolvers.Add(new InstantResolver());
+            List<IDuelResolver> resolvers = _app.Resolvers();
             var random = new SeededRandom((ulong)DateTime.Now.Ticks);
             // VsAISession arrives in stage 6; until then every game is hot-seat.
             return new LocalHotSeatSession(c.Rules, c.TimeControl, new StopwatchTimeSource(), random, host, resolvers);
@@ -409,8 +408,8 @@ namespace PawnStorm.Game
             switch (pick)
             {
                 case 0: _flipped = !_flipped; Refresh(); break;
-                case 1: _app.Sfx.Enabled = !_app.Sfx.Enabled; break;
-                case 2: _board.ShowCoordinates = !_board.ShowCoordinates; break;
+                case 1: _app.Sfx.Enabled = _app.Settings.sound = !_app.Sfx.Enabled; _app.SaveSettings(); break;
+                case 2: _board.ShowCoordinates = _app.Settings.coordinates = !_board.ShowCoordinates; _app.SaveSettings(); break;
                 case 3: ExportPgn(); break;
                 case 4: _app.ShowMainMenu(); break;
             }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using PawnStorm.Core;
 using UnityEngine;
 using UnityEngine.TextCore.Text;
@@ -16,6 +17,8 @@ namespace PawnStorm.Game
 
         public GameAssets Assets => assets;
         public Sfx Sfx { get; private set; }
+        /// <summary>User preferences (rules, sound, display, last time control), persisted as JSON.</summary>
+        public UserSettings Settings { get; private set; }
 
         void Awake()
         {
@@ -33,6 +36,8 @@ namespace PawnStorm.Game
             }
             _doc = GetComponent<UIDocument>();
             Sfx = GetComponent<Sfx>();
+            Settings = SettingsStore.Load(SettingsStore.DefaultPath, CreateDefaultRules());
+            Sfx.Enabled = Settings.sound;
             VisualElement root = _doc.rootVisualElement;
             if (assets.styles != null && !root.styleSheets.Contains(assets.styles)) root.styleSheets.Add(assets.styles);
             if (assets.font != null) root.style.unityFontDefinition = FontDefinition.FromSDFFont(assets.font);
@@ -48,9 +53,28 @@ namespace PawnStorm.Game
 
         void Update() => _screen?.Tick();
 
-        public RuleSet CreateRules() => assets.rules != null ? assets.rules.CreateRules() : new RuleSet();
+        /// <summary>Rules for a new game: the user's saved rules.</summary>
+        public RuleSet CreateRules() => Settings.rules.Clone();
+
+        /// <summary>Factory defaults from the RulesConfig asset.</summary>
+        public RuleSet CreateDefaultRules() => assets.rules != null ? assets.rules.CreateRules() : new RuleSet();
+
+        public List<IDuelResolver> Resolvers()
+        {
+            List<IDuelResolver> list = assets.miniGames != null ? assets.miniGames.Resolvers() : new List<IDuelResolver>();
+            if (list.Count == 0) list.Add(new InstantResolver());
+            return list;
+        }
+
+        public void SaveSettings()
+        {
+            try { SettingsStore.Save(SettingsStore.DefaultPath, Settings); }
+            catch (System.Exception e) { Debug.LogException(e); }
+        }
 
         public void ShowMainMenu() => Show(new MainMenuScreen(this));
+
+        public void ShowSettings() => Show(new SettingsScreen(this));
 
         public void StartGame(GameConfig config) => Show(new GameScreen(this, config));
 

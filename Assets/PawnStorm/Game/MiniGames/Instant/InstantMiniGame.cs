@@ -19,24 +19,17 @@ namespace PawnStorm.Game
             var ct = ctx.Cancellation;
             float p = ctx.Chance;
 
-            VisualElement panel = Ui.El("duel-panel", ctx.Root);
-            Ui.Lbl("Дуэль", "duel-title", panel);
+            DuelUi.Frame f = DuelUi.Build(ctx, "Мгновенно", null);
+            VisualElement panel = f.Panel;
+            Label status = f.Status;
 
-            VisualElement vs = Ui.El("duel-vs", panel);
-            Ui.PieceIcon(ctx.Assets, ctx.Request.Attacker.Type, ctx.Attacker, "duel-piece", vs);
-            Ui.Lbl("⚔", "duel-vs-mark", vs);
-            Ui.PieceIcon(ctx.Assets, ctx.Request.Defender.Type, ctx.Defender, "duel-piece", vs);
-
-            Ui.Lbl(ctx.Breakdown.ToString(), "duel-breakdown", panel);
-
-            VisualElement bar = Ui.El("chance-bar", panel);
+            VisualElement bar = Ui.El("chance-bar", f.Body);
             VisualElement attackPart = Ui.El("chance-attack", bar);
             attackPart.style.width = Length.Percent(p * 100f);
             Ui.Lbl($"{Mathf.RoundToInt(p * 100f)}%", "chance-label", attackPart);
             VisualElement marker = Ui.El("chance-marker", bar);
             marker.style.left = Length.Percent(0);
 
-            Label status = Ui.Lbl("", "duel-status", panel);
             Button roll = Ui.Btn("Бросить", null, "btn primary duel-roll", panel);
 
             if (ctx.AttackerIsHuman)
@@ -72,10 +65,7 @@ namespace PawnStorm.Game
             }
             marker.style.left = Length.Percent(u * 100f);
 
-            status.text = win ? "Атака удалась!" : "Атака отбита!";
-            status.AddToClassList(win ? "win" : "lose");
-            await Ui.Delay(0.8f * ctx.Speed, ct);
-            return new DuelOutcome(win ? DuelVerdict.Success : DuelVerdict.Fail);
+            return await DuelUi.Finish(ctx, f, win);
         }
     }
 }
