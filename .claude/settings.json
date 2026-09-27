@@ -1,0 +1,13 @@
+{
+  "enabledMcpjsonServers": ["unity"],
+  "permissions": {
+    "allow": [
+      "Bash(bash tools/ai/codex-review.sh:*)",
+      "Bash(tools/ai/codex-review.sh:*)",
+      "Bash(unity status:*)",
+      "Bash(unity pipeline list:*)",
+      "Bash(unity command:*)",
+      "mcp__unity"
+    ]
+  }
+}
