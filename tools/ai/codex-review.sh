@@ -36,7 +36,10 @@ if [ "$BYTES" -gt 200000 ]; then
   echo "Diff is ${BYTES} bytes; review a smaller slice (pass a closer base-ref)." >&2; exit 3
 fi
 
-PROMPT=$(cat <<EOF
+# The prompt goes to Codex via stdin ("-"): a large diff as a CLI argument hits the Windows
+# command-line length limit ("Argument list too long").
+{
+cat <<EOF
 You are the independent code reviewer on a Unity 6 (C#, URP 2D) project.
 Another AI wrote the change below. Do not trust its intent; verify the code.
 You may read any file in the repo for context. Do NOT modify files.
@@ -56,9 +59,9 @@ If there are no real problems, answer exactly: LGTM
 Keep it under 400 words. No praise, no restating the diff.
 
 --- DIFF ---
-$(cat "$OUT_DIR/change.diff")
 EOF
-)
+cat "$OUT_DIR/change.diff"
+} > "$OUT_DIR/prompt.md"
 
 "$CODEX" exec \
   --sandbox read-only \
@@ -66,6 +69,6 @@ EOF
   --skip-git-repo-check \
   -C "$ROOT" \
   -o "$OUT_DIR/codex-review.md" \
-  "$PROMPT" < /dev/null > "$OUT_DIR/codex-run.log" 2>&1 ||{ tail -30 "$OUT_DIR/codex-run.log" >&2; exit 1; }
+  - < "$OUT_DIR/prompt.md" > "$OUT_DIR/codex-run.log" 2>&1 ||{ tail -30 "$OUT_DIR/codex-run.log" >&2; exit 1; }
 
 cat "$OUT_DIR/codex-review.md"
