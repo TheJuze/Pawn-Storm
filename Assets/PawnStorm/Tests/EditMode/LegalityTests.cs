@@ -1,0 +1,210 @@
+using System.Linq;
+using NUnit.Framework;
+
+namespace PawnStorm.Core.Tests
+{
+    /// <summary>Legality with duels (spec "Легальность ходов и шах", PLAN R1, R2, R4) and repetition with Bounce.</summary>
+    public class LegalityTests
+    {
+        static Match NewMatch(string fen, RuleSet r) => new Match(r, Fen.Parse(fen));
+        static bool Has(Match m, string uci) => m.LegalMoves.Any(x => x.ToUci() == uci);
+        static Move M(Match match, string uci) => match.LegalMoves.Single(m => m.ToUci() == uci);
+
+        // White Re2 is pinned by Re8 to Ke1; Rxe8 is fine on success, but a failure puts a black rook next to / in line with the king.
+        const string PinnedAttacker = "k3r3/8/8/8/8/8/4R3/4K3 w - - 0 1";
+        // Failed Nxd4 under WinnerTakesSquare puts the queen on f3, checking Kh1 via g2.
+        const string RelocationChecks = "k7/8/8/8/3q4/5N2/8/7K w - - 0 1";
+
+        [TestCase(FailedAttackOutcome.WinnerTakesSquare, false)]
+        [TestCase(FailedAttackOutcome.AttackerDies, false)]
+        [TestCase(FailedAttackOutcome.Bounce, true)]
+        [TestCase(FailedAttackOutcome.Wounded, true)]
+        public void Forbid_PinnedAttackerWhoseFailureExposesKing(FailedAttackOutcome o, bool legal)
+        {
+            var m = NewMatch(PinnedAttacker, new RuleSet { FailedAttackOutcome = o });
+            Assert.AreEqual(legal, Has(m, "e2e8"));
+        }
+
+        [TestCase(FailedAttackOutcome.WinnerTakesSquare, false)]
+        [TestCase(FailedAttackOutcome.AttackerDies, true)]
+        public void Forbid_RelocatedDefenderGivesCheck(FailedAttackOutcome o, bool legal)
+        {
+            var m = NewMatch(RelocationChecks, new RuleSet { FailedAttackOutcome = o });
+            Assert.AreEqual(legal, Has(m, "f3d4"));
+        }
+
+        [Test]
+        public void Allow_RiskyCaptureIsLegal_OpponentMovesThenAttackerMustEscape()
+        {
+            var m = NewMatch(RelocationChecks, new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.Allow });
+            Assert.IsTrue(Has(m, "f3d4"));
+            m.Play(M(m, "f3d4"), DuelVerdict.Fail);
+
+            // Black to move while the white king is attacked: black makes an ordinary move, king capture is impossible.
+            Assert.AreEqual(Side.Black, m.Position.SideToMove);
+            Assert.IsFalse(m.Status.IsOver);
+            Assert.IsFalse(m.LegalMoves.Any(x => x.To == Squares.H1));
+            m.Play(M(m, "a8b8"));
+
+            // White must now get out of check.
+            Assert.IsTrue(m.Status.InCheck);
+            foreach (Move x in m.LegalMoves)
+            {
+                var after = m.Position.Clone();
+                after.MakeMove(x);
+                Assert.IsFalse(Attacks.InCheck(after, Side.White), x.ToUci());
+            }
+        }
+
+        [Test]
+        public void Allow_NoEscapeAfterOpponentMove_IsCheckmate()
+        {
+            // Failed Rf1xf8 relocates the black rook to f1: back-rank check on Kh1. Forbid rejects the capture,
+            // Allow permits it; after any black move white cannot escape.
+            const string fen = "k4r2/8/8/8/8/8/6PP/5R1K w - - 0 1";
+            Assert.IsFalse(Has(NewMatch(fen, new RuleSet()), "f1f8"));
+
+            var m = NewMatch(fen, new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.Allow });
+            m.Play(M(m, "f1f8"), DuelVerdict.Fail);
+            Assert.IsFalse(m.Status.IsOver);
+            m.Play(M(m, "a8a7"));
+            Assert.AreEqual(GameEndReason.Checkmate, m.Status.Reason);
+            Assert.AreEqual(GameResult.BlackWins, m.Status.Result);
+        }
+
+        [Test]
+        public void R1_AutoSuccess_KingTakesChecker_EvenThoughFailureWouldBeUnsafe()
+        {
+            // Ke1 in check from Re2. A king bounce would leave the check in place, but AutoSuccess means no duel.
+            var m = NewMatch("k7/8/8/8/8/8/4r3/4K3 w - - 0 1", new RuleSet());
+            Assert.IsTrue(Has(m, "e1e2"));
+            Assert.IsFalse(m.NeedsDuel(M(m, "e1e2")));
+        }
+
+        [Test]
+        public void R1_AutoSuccess_PlayIgnoresFailVerdict()
+        {
+            var m = NewMatch("k7/8/8/8/8/8/4r3/4K1N1 w - - 0 1", new RuleSet());
+            var t = m.Play(M(m, "g1e2"), DuelVerdict.Fail);
+            Assert.IsFalse(t.HadDuel);
+            Assert.AreEqual(DuelVerdict.Success, t.Verdict);
+            Assert.IsTrue(m.Position[Squares.Parse("e2")].Is(Side.White, PieceType.Knight));
+        }
+
+        [Test]
+        public void R1_MustMoveAgain_FailRetries_ExclusionsAccumulate()
+        {
+            var r = new RuleSet { CheckEscapeRule = CheckEscapeRule.MustMoveAgain, FailedAttackOutcome = FailedAttackOutcome.Bounce };
+            var m = NewMatch("k7/8/8/8/8/8/4r3/4K1N1 w - - 0 1", r);
+            Assert.IsTrue(m.NeedsDuel(M(m, "g1e2")));
+
+            var t1 = m.Play(M(m, "g1e2"), DuelVerdict.Fail);
+            Assert.IsFalse(t1.TurnPassed);
+            Assert.AreEqual(Side.White, m.Position.SideToMove);
+            Assert.IsTrue(m.IsRetry);
+            Assert.IsFalse(Has(m, "g1e2"));
+            Assert.IsTrue(Has(m, "e1e2"));
+
+            m.Play(M(m, "e1e2"), DuelVerdict.Fail);
+            Assert.AreEqual(Side.White, m.Position.SideToMove);
+            Assert.IsFalse(Has(m, "g1e2"));
+            Assert.IsFalse(Has(m, "e1e2"));
+
+            var t3 = m.Play(M(m, "e1d1"));
+            Assert.IsTrue(t3.TurnPassed);
+            Assert.AreEqual(Side.Black, m.Position.SideToMove);
+            Assert.IsFalse(m.IsRetry);
+        }
+
+        [Test]
+        public void R1_MustMoveAgain_NoMovesLeft_IsCheckmate()
+        {
+            // Only legal move is Nd3xe1; it bounces and cannot be repeated.
+            var r = new RuleSet { CheckEscapeRule = CheckEscapeRule.MustMoveAgain, FailedAttackOutcome = FailedAttackOutcome.Bounce };
+            var m = NewMatch("k7/8/8/8/8/3N4/6PP/4r2K w - - 0 1", r);
+            CollectionAssert.AreEqual(new[] { "d3e1" }, m.LegalMoves.Select(x => x.ToUci()).ToArray());
+            m.Play(M(m, "d3e1"), DuelVerdict.Fail);
+            Assert.AreEqual(GameEndReason.Checkmate, m.Status.Reason);
+            Assert.AreEqual(GameResult.BlackWins, m.Status.Result);
+        }
+
+        [Test]
+        public void R4_FailedPromotionCapture_CannotBeRetriedWithAnotherPiece()
+        {
+            var r = new RuleSet { CheckEscapeRule = CheckEscapeRule.MustMoveAgain, FailedAttackOutcome = FailedAttackOutcome.Bounce };
+            var m = NewMatch("k6r/6P1/8/8/8/8/8/7K w - - 0 1", r);
+            Assert.AreEqual(4, m.LegalMoves.Count(x => x.From == Squares.Parse("g7") && x.To == Squares.H8));
+            m.Play(M(m, "g7h8q"), DuelVerdict.Fail);
+            Assert.IsFalse(m.LegalMoves.Any(x => x.From == Squares.Parse("g7") && x.To == Squares.H8));
+        }
+
+        [Test]
+        public void EpForbiddenByDuelRules_NotPartOfRepetitionKey()
+        {
+            // exd6 e.p. is classically legal, but a failure puts the black pawn on e5, checking Kd4: Forbid rejects it.
+            var m = NewMatch("k7/8/8/3pP3/3K4/8/8/8 w - d6 0 1", new RuleSet());
+            Assert.IsFalse(m.LegalMoves.Any(x => x.IsEnPassant));
+            Assert.AreEqual(Squares.None, m.Position.EpSquare);
+            for (int i = 0; i < 2; i++)
+            {
+                m.Play(M(m, "d4c3"));
+                m.Play(M(m, "a8b8"));
+                m.Play(M(m, "c3d4"));
+                m.Play(M(m, "b8a8"));
+            }
+            Assert.AreEqual(GameEndReason.ThreefoldRepetition, m.Status.Reason);
+        }
+
+        [Test]
+        public void R1_MustMoveAgain_IgnoresForbidInCheck()
+        {
+            // Ke1 in check from Re2; a king bounce would leave the check. Under MustMoveAgain it is still legal (a retry follows).
+            var r = new RuleSet { CheckEscapeRule = CheckEscapeRule.MustMoveAgain };
+            var m = NewMatch("k7/8/8/8/8/8/4r3/4K3 w - - 0 1", r);
+            Assert.IsTrue(Has(m, "e1e2"));
+            Assert.IsTrue(m.NeedsDuel(M(m, "e1e2")));
+        }
+
+        [Test]
+        public void R2_Forbid_WorstCaseOverDefenderPromotionChoices()
+        {
+            // Failed Rxa2 lets the pawn promote on a1. Queen/rook/bishop there don't check Kb3, but a knight does.
+            const string fen = "7k/8/8/8/8/1K6/p7/R7 w - - 0 1";
+            Assert.IsFalse(Has(NewMatch(fen, new RuleSet()), "a1a2"));
+            Assert.IsTrue(Has(NewMatch(fen, new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.Allow }), "a1a2"));
+            Assert.IsTrue(Has(NewMatch(fen, new RuleSet { FailedAttackOutcome = FailedAttackOutcome.Bounce }), "a1a2"));
+        }
+
+        [Test]
+        public void Bounce_RepeatedAttempts_ReachThreefold()
+        {
+            var r = new RuleSet { FailedAttackOutcome = FailedAttackOutcome.Bounce };
+            var m = NewMatch("k7/8/8/8/3n4/8/4N3/K7 w - - 0 1", r);
+            for (int i = 0; i < 2; i++)
+            {
+                m.Play(M(m, "e2d4"), DuelVerdict.Fail);
+                m.Play(M(m, "d4e2"), DuelVerdict.Fail);
+            }
+            Assert.AreEqual(3, m.RepetitionCount);
+            Assert.AreEqual(GameEndReason.ThreefoldRepetition, m.Status.Reason);
+        }
+
+        [Test]
+        public void Bounce_SamePlacementOtherSideToMove_IsADifferentPosition()
+        {
+            var r = new RuleSet { FailedAttackOutcome = FailedAttackOutcome.Bounce };
+            var m = NewMatch("k7/8/8/8/3n4/8/4N3/K7 w - - 0 1", r);
+            ulong start = m.Position.Hash;
+            var t = m.Play(M(m, "e2d4"), DuelVerdict.Fail);
+            Assert.AreNotEqual(start, t.HashAfter);
+            Assert.AreEqual(1, m.RepetitionCount);
+        }
+
+        [TestCase("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", 3, 8902)]
+        [TestCase("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", 3, 97862)]
+        public void Perft_WithDuelsDisabled_MatchesReference(string fen, int depth, long expected)
+        {
+            Assert.AreEqual(expected, Perft.Count(Fen.Parse(fen), depth, new RuleSet { DuelsEnabled = false }));
+        }
+    }
+}

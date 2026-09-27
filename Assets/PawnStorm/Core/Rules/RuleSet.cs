@@ -1,0 +1,125 @@
+using System;
+
+namespace PawnStorm.Core
+{
+    public enum SupportMode { Flat, Proportional }
+
+    public enum FailedAttackOutcome { WinnerTakesSquare, Bounce, AttackerDies, Wounded }
+
+    public enum RiskyCapturePolicy { Forbid, Allow }
+
+    public enum CheckEscapeRule { AutoSuccess, MustMoveAgain }
+
+    public enum MiniGameMode { Specific, RandomEachDuel }
+
+    public enum ClockDuringDuel { Paused, ActorPays }
+
+    public enum TakebackDuelPolicy { ReplayRecorded, ForbidAfterDuel, Reroll }
+
+    /// <summary>
+    /// Every tunable rule of Pawn Storm. Plain serializable fields so both Unity's JsonUtility
+    /// (user settings, RulesConfig asset) and the tests can use it. Defaults = the "Pawn Storm" preset.
+    /// </summary>
+    [Serializable]
+    public sealed class RuleSet
+    {
+        public float PawnPower = 1f;
+        public float KnightPower = 3f;
+        public float BishopPower = 3f;
+        public float RookPower = 5f;
+        public float QueenPower = 9f;
+        public float KingAttackPower = 4f;
+
+        public float UnderdogK = 0.5f;
+        public float DefenderSupportPerPiece = 1f;
+        public float DefenderSupportCap = 3f;
+        public float PressurePerPiece = 1f;
+        public float PressureCap = 3f;
+        public SupportMode SupportMode = SupportMode.Flat;
+        public float SupportFactor = 0.25f;
+        public bool IgnorePinsForSupport = true;
+        public float MinChance = 0.05f;
+
+        public FailedAttackOutcome FailedAttackOutcome = FailedAttackOutcome.WinnerTakesSquare;
+        public RiskyCapturePolicy RiskyCapturePolicy = RiskyCapturePolicy.Forbid;
+        public CheckEscapeRule CheckEscapeRule = CheckEscapeRule.AutoSuccess;
+
+        public MiniGameMode MiniGameMode = MiniGameMode.Specific;
+        public string MiniGameId = "instant";
+        /// <summary>Hide-and-seek: a human defender's hiding spots are placed automatically instead of picked.</summary>
+        public bool HideSeekAutoPlaceForHuman = false;
+        public bool AnimationsFast = false;
+
+        public ClockDuringDuel ClockDuringDuel = ClockDuringDuel.Paused;
+        public TakebackDuelPolicy TakebackDuelPolicy = TakebackDuelPolicy.ReplayRecorded;
+        /// <summary>Takebacks allowed per game against the AI; negative = unlimited.</summary>
+        public int TakebackLimitVsAI = -1;
+        public bool MaterialCountsWounds = false;
+
+        /// <summary>Off = classic chess: every capture succeeds with no duel (perft, debugging).</summary>
+        public bool DuelsEnabled = true;
+
+        public RuleSet Clone() => (RuleSet)MemberwiseClone();
+
+        public float BasePower(PieceType t) => t switch
+        {
+            PieceType.Pawn => PawnPower,
+            PieceType.Knight => KnightPower,
+            PieceType.Bishop => BishopPower,
+            PieceType.Rook => RookPower,
+            PieceType.Queen => QueenPower,
+            PieceType.King => KingAttackPower,
+            _ => 0f
+        };
+
+        /// <summary>Duel power of a piece after wounds. Wounds are only ever applied while power stays at least 1.</summary>
+        public float Power(Piece p) => BasePower(p.Type) - p.Wounds;
+
+        /// <summary>True if one more wound would still leave the piece at power 1 or more.</summary>
+        public bool CanWound(Piece p) => p.Type != PieceType.King && Power(p) - 1f >= 1f;
+    }
+
+    public static class RulePresets
+    {
+        public const string PawnStormName = "Pawn Storm";
+        public const string ClassicPlusName = "Классика+";
+        public const string HardName = "Жёсткий";
+        public const string ChaosName = "Хаос";
+
+        public static readonly string[] Names = { PawnStormName, ClassicPlusName, HardName, ChaosName };
+
+        public static RuleSet PawnStorm() => new RuleSet();
+
+        public static RuleSet ClassicPlus()
+        {
+            var r = new RuleSet();
+            r.FailedAttackOutcome = FailedAttackOutcome.Bounce;
+            return r;
+        }
+
+        public static RuleSet Hard()
+        {
+            var r = new RuleSet();
+            r.FailedAttackOutcome = FailedAttackOutcome.AttackerDies;
+            r.CheckEscapeRule = CheckEscapeRule.MustMoveAgain;
+            return r;
+        }
+
+        public static RuleSet Chaos()
+        {
+            var r = new RuleSet();
+            r.UnderdogK = 1f;
+            r.MiniGameMode = MiniGameMode.RandomEachDuel;
+            r.RiskyCapturePolicy = RiskyCapturePolicy.Allow;
+            return r;
+        }
+
+        public static RuleSet ByName(string name) => name switch
+        {
+            ClassicPlusName => ClassicPlus(),
+            HardName => Hard(),
+            ChaosName => Chaos(),
+            _ => PawnStorm()
+        };
+    }
+}

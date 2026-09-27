@@ -20,5 +20,21 @@ namespace PawnStorm.Core
             }
             return total;
         }
+
+        /// <summary>Perft through the Pawn Storm legality filter; every capture is played as a success.</summary>
+        public static long Count(Position pos, int depth, RuleSet rules)
+        {
+            if (depth == 0) return 1;
+            List<Move> moves = LegalMoves.Generate(pos, rules);
+            if (depth == 1) return moves.Count;
+            long total = 0;
+            foreach (Move m in moves)
+            {
+                Position next = pos.Clone();
+                next.MakeMove(m);
+                total += Count(next, depth - 1, rules);
+            }
+            return total;
+        }
     }
 }

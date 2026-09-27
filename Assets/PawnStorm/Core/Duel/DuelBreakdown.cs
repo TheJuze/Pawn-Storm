@@ -1,0 +1,72 @@
+using System.Globalization;
+
+namespace PawnStorm.Core
+{
+    /// <summary>How the attack chance of one capture was computed. Shown before the duel and in move history.</summary>
+    public sealed class DuelBreakdown
+    {
+        public PieceType AttackerType;
+        public PieceType DefenderType;
+        public int AttackerSquare;
+        public int VictimSquare;
+
+        /// <summary>a: attacker power after wounds (KingAttackPower for a king).</summary>
+        public float AttackerBase;
+        /// <summary>d: defender power after wounds.</summary>
+        public float DefenderBase;
+        /// <summary>A − a.</summary>
+        public float Underdog;
+        public int SupportCount;
+        /// <summary>Added to d, already capped.</summary>
+        public float Support;
+        public int PressureCount;
+        /// <summary>Subtracted from D, already capped.</summary>
+        public float Pressure;
+        /// <summary>A.</summary>
+        public float Attack;
+        /// <summary>D, never below 0.</summary>
+        public float Defense;
+        /// <summary>(A + 1) / (A + D + 2) before the MinChance clamp.</summary>
+        public float RawChance;
+        /// <summary>Final attack success chance; 1 for an automatic success.</summary>
+        public float Chance;
+        /// <summary>No duel: the capture takes the checking piece (CheckEscapeRule.AutoSuccess) or duels are off.</summary>
+        public bool IsAutoSuccess;
+
+        public int ChancePercent => (int)System.Math.Round(Chance * 100f);
+
+        /// <summary>«Пешка 1 + дерзость 4 → 5  |  Ферзь 9 + защита 2 − давление 1 → 10  |  Шанс атаки: 35%».</summary>
+        public override string ToString()
+        {
+            if (IsAutoSuccess) return $"{PieceNames.Ru(AttackerType)} берёт {PieceNames.RuAccusative(DefenderType)} без дуэли";
+
+            string att = $"{PieceNames.Ru(AttackerType)} {F(AttackerBase)}";
+            if (Underdog > 0f) att += $" + дерзость {F(Underdog)}";
+            att += $" → {F(Attack)}";
+
+            string def = $"{PieceNames.Ru(DefenderType)} {F(DefenderBase)}";
+            if (Support > 0f) def += $" + защита {F(Support)}";
+            if (Pressure > 0f) def += $" − давление {F(Pressure)}";
+            def += $" → {F(Defense)}";
+
+            return $"{att}  |  {def}  |  Шанс атаки: {ChancePercent}%";
+        }
+
+        static string F(float v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+
+    public static class PieceNames
+    {
+        public static string Ru(PieceType t) => t switch
+        {
+            PieceType.Pawn => "Пешка", PieceType.Knight => "Конь", PieceType.Bishop => "Слон",
+            PieceType.Rook => "Ладья", PieceType.Queen => "Ферзь", PieceType.King => "Король", _ => "?"
+        };
+
+        public static string RuAccusative(PieceType t) => t switch
+        {
+            PieceType.Pawn => "пешку", PieceType.Knight => "коня", PieceType.Bishop => "слона",
+            PieceType.Rook => "ладью", PieceType.Queen => "ферзя", PieceType.King => "короля", _ => "?"
+        };
+    }
+}
