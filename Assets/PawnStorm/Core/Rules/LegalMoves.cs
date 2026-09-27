@@ -32,6 +32,20 @@ namespace PawnStorm.Core
             return list;
         }
 
+        /// <summary>True as soon as one legal move is found (cheap terminal test for search leaves).</summary>
+        public static bool HasAny(Position pos, RuleSet r, IReadOnlyCollection<Move> excluded = null)
+        {
+            var pseudo = new List<Move>(64);
+            MoveGenerator.GeneratePseudoLegal(pos, pseudo);
+            bool inCheck = Attacks.InCheck(pos, pos.SideToMove);
+            foreach (Move m in pseudo)
+            {
+                if (excluded != null && Contains(excluded, m)) continue;
+                if (IsLegalPseudo(pos, m, r, inCheck)) return true;
+            }
+            return false;
+        }
+
         static bool IsLegalPseudo(Position pos, Move m, RuleSet r, bool inCheck)
         {
             if (!MoveGenerator.IsSafeAfterSuccess(pos, m)) return false;

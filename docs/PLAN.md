@@ -121,3 +121,15 @@ Assets/PawnStorm/
 6. ИИ + `VsAISession`, предложение ничьей ИИ.
 
 Размер диффа для Codex ограничен 200 КБ, поэтому ревью идёт по этапам, а крупные этапы делятся на части.
+
+## Статус (2026-09-27)
+
+Все 6 этапов готовы: 208 EditMode-тестов Core и 6 тестов Game проходят, каждый этап прошёл ревью Codex.
+
+- Сцена `Assets/PawnStorm/Scenes/Main.unity`. Ассеты пересобираются командой **Pawn Storm ▸ Setup Project Assets**
+  (скрипт идемпотентный).
+- Тесты: `tools/ai/unity-tests.sh` (Core) и `tools/ai/unity-tests.sh PawnStorm.Game.Tests`.
+- ИИ — expectimax на C# без сети и без ML: глубина 3 занимает 0.1–1 с на ход.
+- Допущения поиска: превращение перемещённой пешки-защитника всегда в ферзя; поле ep в поиске нормализуется
+  по классическим правилам.
+- Отложено по ТЗ: `OnlineSession` (Netcode/Relay). Шов для неё — `IGameSession` + `IDuelInteraction`.

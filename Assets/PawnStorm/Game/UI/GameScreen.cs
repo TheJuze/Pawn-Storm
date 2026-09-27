@@ -125,23 +125,28 @@ namespace PawnStorm.Game
 
             _s = CreateSession(config, host);
             _s.Changed += Refresh;
+            _s.Notice += OnNotice;
 
             _board.SquareClicked += OnSquareClicked;
             _board.SquareHovered += OnSquareHovered;
             _moves.TurnClicked += i => SetView(i);
             _moves.TurnHovered += OnTurnHovered;
 
-            _flipped = config.Mode == GameMode.VsAI && config.HumanSide == Side.Black;
             Refresh();
+            _s.Start(); // an AI playing white moves now
         }
 
         IGameSession CreateSession(GameConfig c, IDuelInteraction host)
         {
             List<IDuelResolver> resolvers = _app.Resolvers();
             var random = new SeededRandom((ulong)DateTime.Now.Ticks);
-            // VsAISession arrives in stage 6; until then every game is hot-seat.
-            return new LocalHotSeatSession(c.Rules, c.TimeControl, new StopwatchTimeSource(), random, host, resolvers);
+            var time = new StopwatchTimeSource();
+            if (c.Mode == GameMode.VsAI)
+                return new VsAISession(c.Rules, c.TimeControl, time, random, host, c.HumanSide, c.AiLevel, resolvers);
+            return new LocalHotSeatSession(c.Rules, c.TimeControl, time, random, host, resolvers);
         }
+
+        void OnNotice(string message) => _dialogs.Toast(message);
 
         // ---- who acts from this device ----
 
@@ -172,7 +177,7 @@ namespace PawnStorm.Game
             Position shown = live ? _s.Match.Position : _s.Record.PositionAfter(_view);
             if (!live || !_s.CanMove(SideToMove)) _selected = -1;
 
-            _board.Flipped = _flipped;
+            _board.Flipped = BottomSide == Side.Black; // the bottom player's pieces sit at the bottom
             _board.SetPosition(shown);
             _board.ClearHighlights();
             if (shownTurn >= 0)
@@ -519,6 +524,7 @@ namespace PawnStorm.Game
         public void Dispose()
         {
             _s.Changed -= Refresh;
+            _s.Notice -= OnNotice;
             _life.Cancel();
             _life.Dispose();
             // Ends a running game cleanly so pending mini-games and timers stop.

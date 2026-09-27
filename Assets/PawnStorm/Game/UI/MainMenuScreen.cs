@@ -4,12 +4,13 @@ using UnityEngine.UIElements;
 
 namespace PawnStorm.Game
 {
-    /// <summary>Main menu: hot-seat game with a time control; vs AI and settings arrive in later stages.</summary>
+    /// <summary>Main menu: time control, game vs AI (colour, level), hot-seat game, settings.</summary>
     public sealed class MainMenuScreen : IScreen
     {
         readonly AppRoot _app;
         readonly VisualElement _chips;
         readonly IntegerField _customMinutes, _customIncrement;
+        readonly VisualElement _colorChips, _levelChips;
         int _selected = 3; // 10+0
         const int Custom = -1;
 
@@ -39,9 +40,26 @@ namespace PawnStorm.Game
             custom.Add(_customMinutes);
             custom.Add(_customIncrement);
 
+            Ui.Lbl("Против ИИ: ваш цвет и уровень", "menu-section", card);
+            VisualElement aiRow = Ui.El("chips", card);
+            _colorChips = Ui.El("chips", aiRow);
+            string[] colors = { "Белые", "Чёрные", "Случайно" };
+            for (int i = 0; i < colors.Length; i++)
+            {
+                int index = i;
+                Ui.Btn(colors[i], () => { _app.Settings.aiColor = index; Mark(_colorChips, index); }, "chip", _colorChips);
+            }
+            _levelChips = Ui.El("chips", aiRow);
+            for (int level = 1; level <= 3; level++)
+            {
+                int l = level;
+                Ui.Btn($"Уровень {l}", () => { _app.Settings.aiLevel = l; Mark(_levelChips, l - 1); }, "chip", _levelChips);
+            }
+            Mark(_colorChips, Mathf.Clamp(app.Settings.aiColor, 0, 2));
+            Mark(_levelChips, Mathf.Clamp(app.Settings.aiLevel, 1, 3) - 1);
+
+            Ui.Btn("Играть против ИИ", StartVsAi, "btn primary menu-btn", card);
             Ui.Btn("Вдвоём на одном устройстве", StartHotSeat, "btn primary menu-btn", card);
-            Button ai = Ui.Btn("Против ИИ (этап 6)", null, "btn menu-btn", card);
-            ai.SetEnabled(false);
             Ui.Btn("Настройки", _app.ShowSettings, "btn menu-btn", card);
             Ui.Btn("Выход", Application.Quit, "btn menu-btn", card);
 
@@ -79,6 +97,27 @@ namespace PawnStorm.Game
                 TimeControl = SelectedTimeControl(),
                 Rules = _app.CreateRules(),
             });
+        }
+
+        void StartVsAi()
+        {
+            RememberTimeControl();
+            int color = Mathf.Clamp(_app.Settings.aiColor, 0, 2);
+            Side human = color == 2 ? (Random.value < 0.5f ? Side.White : Side.Black) : (Side)color;
+            _app.StartGame(new GameConfig
+            {
+                Mode = GameMode.VsAI,
+                TimeControl = SelectedTimeControl(),
+                Rules = _app.CreateRules(),
+                HumanSide = human,
+                AiLevel = Mathf.Clamp(_app.Settings.aiLevel, 1, 3),
+            });
+        }
+
+        static void Mark(VisualElement chips, int index)
+        {
+            int i = 0;
+            foreach (VisualElement chip in chips.Children()) chip.EnableInClassList("selected", i++ == index);
         }
 
         void RememberTimeControl()

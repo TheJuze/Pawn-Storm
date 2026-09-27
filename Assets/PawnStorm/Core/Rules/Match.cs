@@ -44,6 +44,8 @@ namespace PawnStorm.Core
         public IReadOnlyList<Move> ExcludedThisTurn => _excluded;
         public bool IsRetry => _excluded.Count > 0;
         public int RepetitionCount => _repetitions.TryGetValue(_pos.Hash, out int n) ? n : 0;
+        /// <summary>How often each position (hash) has occurred at a turn boundary so far.</summary>
+        public IReadOnlyDictionary<ulong, int> Repetitions => _repetitions;
 
         public Match(RuleSet rules, Position start = null)
         {

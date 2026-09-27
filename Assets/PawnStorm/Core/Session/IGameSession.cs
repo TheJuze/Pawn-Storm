@@ -77,6 +77,12 @@ namespace PawnStorm.Core
         /// <summary>Raised after any state change (move, duel phase, offer, clock start/stop, game end).</summary>
         event Action Changed;
 
+        /// <summary>One-off messages for the player, e.g. "ИИ отклонил ничью".</summary>
+        event Action<string> Notice;
+
+        /// <summary>Call once after the UI has subscribed: lets an AI that plays white make its first move.</summary>
+        void Start();
+
         /// <summary>Can <paramref name="side"/> move right now from this device?</summary>
         bool CanMove(Side side);
         /// <summary>Plays a legal move, running a duel if needed. Returns false if the move was rejected or became stale.</summary>

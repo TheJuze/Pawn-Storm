@@ -38,6 +38,14 @@ namespace PawnStorm.Core
         public Side? PendingDrawOfferTo { get; protected set; }
         public Side? PendingTakebackTo { get; protected set; }
         public event Action Changed;
+        public event Action<string> Notice;
+
+        public void Start()
+        {
+            if (Phase != SessionPhase.GameOver) OnPositionReady();
+        }
+
+        protected void Notify(string message) => Notice?.Invoke(message);
 
         /// <summary>Clocks run only once both sides have made their first move (as on lichess).</summary>
         public bool ClockStarted => Record.BothSidesMoved;
@@ -55,6 +63,9 @@ namespace PawnStorm.Core
         }
 
         public PlayerInfo Player(Side side) => _players[(int)side];
+
+        /// <summary>Mini-game resolvers duels are played with.</summary>
+        protected IReadOnlyList<IDuelResolver> Resolvers => _resolvers;
 
         protected bool IsHuman(Side side) => Player(side).Kind == PlayerKind.Human;
 
@@ -236,7 +247,9 @@ namespace PawnStorm.Core
 
         public virtual bool CanRequestTakeback(Side side)
         {
-            if (Phase != SessionPhase.AwaitingMove || _takebackBlocked[(int)side] || PendingTakebackTo != null) return false;
+            // Allowed while the AI is thinking too: undoing cancels its search.
+            if ((Phase != SessionPhase.AwaitingMove && Phase != SessionPhase.AiThinking)
+                || _takebackBlocked[(int)side] || PendingTakebackTo != null) return false;
             int n = TakebackCount(side);
             return n > 0 && Record.CanTakeBack(n, Rules.TakebackDuelPolicy);
         }
@@ -308,7 +321,7 @@ namespace PawnStorm.Core
         public void Tick() => FlagFell();
 
         /// <summary>Ends the game if a clock has run out (judged on the current, unchanged position). True if the game is over.</summary>
-        bool FlagFell()
+        protected bool FlagFell()
         {
             if (Phase == SessionPhase.GameOver) return true;
             Side? flagged = Clock.Flagged;

@@ -151,5 +151,13 @@ namespace PawnStorm.Core
             _entries.TryGetValue((positionHash, m.From, m.To, m.Promotion), out entry);
 
         public void Clear() => _entries.Clear();
+
+        /// <summary>Independent copy (e.g. for a background AI search).</summary>
+        public DuelLedger Clone()
+        {
+            var c = new DuelLedger();
+            foreach (var kv in _entries) c._entries[kv.Key] = kv.Value;
+            return c;
+        }
     }
 }

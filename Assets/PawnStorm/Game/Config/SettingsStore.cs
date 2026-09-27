@@ -16,6 +16,9 @@ namespace PawnStorm.Game
         public int timeControlIndex = 3;
         public int customMinutes = 7;
         public int customIncrement = 3;
+        public int aiLevel = 2;
+        /// <summary>0 = white, 1 = black, 2 = random.</summary>
+        public int aiColor = 0;
     }
 
     public static class SettingsStore
