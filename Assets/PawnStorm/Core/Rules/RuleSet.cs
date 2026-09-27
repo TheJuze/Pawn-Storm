@@ -35,9 +35,10 @@ namespace PawnStorm.Core
         public float QueenPower = 9f;
         public float KingAttackPower = 4f;
 
+        /// <summary>A weaker attacker's bonus: UnderdogK·(d − a) added to its power when a &lt; d.</summary>
         public float UnderdogK = 0.5f;
-        /// <summary>Flat bonus every defending piece gets, on top of its own power, support and pressure.</summary>
-        public float DefenderBonus = 1f;
+        /// <summary>The defender's mirror of UnderdogK: DefenderUnderdogK·(a − d) added to its power when d &lt; a.</summary>
+        public float DefenderUnderdogK = 0.5f;
         public float DefenderSupportPerPiece = 1f;
         public float DefenderSupportCap = 3f;
         public float PressurePerPiece = 1f;
@@ -81,7 +82,7 @@ namespace PawnStorm.Core
             QueenPower = Clamp(QueenPower, 0.1f, 100f);
             KingAttackPower = Clamp(KingAttackPower, 0.1f, 100f);
             UnderdogK = Clamp(UnderdogK, 0f, 1f);
-            DefenderBonus = Clamp(DefenderBonus, 0f, 100f);
+            DefenderUnderdogK = Clamp(DefenderUnderdogK, 0f, 1f);
             DefenderSupportPerPiece = Clamp(DefenderSupportPerPiece, 0f, 100f);
             DefenderSupportCap = Clamp(DefenderSupportCap, 0f, 100f);
             PressurePerPiece = Clamp(PressurePerPiece, 0f, 100f);

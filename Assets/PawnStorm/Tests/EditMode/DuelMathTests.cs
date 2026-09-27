@@ -6,8 +6,8 @@ namespace PawnStorm.Core.Tests
     public class DuelMathTests
     {
         const float Eps = 0.0005f;
-        /// <summary>DefenderBonus off: these tests pin the base formula, support and pins; the bonus has its own tests.</summary>
-        static readonly RuleSet Defaults = new RuleSet { DefenderBonus = 0f };
+        /// <summary>Defender underdog off: these tests pin the base formula, support and pins; it has its own tests.</summary>
+        static readonly RuleSet Defaults = new RuleSet { DefenderUnderdogK = 0f };
 
         static DuelBreakdown Duel(string fen, string uci, RuleSet r = null)
         {
@@ -43,7 +43,7 @@ namespace PawnStorm.Core.Tests
         [Test]
         public void Chance_IsClampedToMinChance()
         {
-            var r = new RuleSet { UnderdogK = 0f };
+            var r = new RuleSet { UnderdogK = 0f, DefenderUnderdogK = 0f };
             Assert.AreEqual(0.05f, DuelMath.FromValues(1, 100, 0, 0, r).Chance, Eps);
             Assert.AreEqual(0.95f, DuelMath.FromValues(100, 1, 0, 0, r).Chance, Eps);
             Assert.Less(DuelMath.FromValues(1, 100, 0, 0, r).RawChance, 0.05f);
@@ -105,7 +105,7 @@ namespace PawnStorm.Core.Tests
         [Test]
         public void Board_ProportionalSupport()
         {
-            var r = new RuleSet { SupportMode = SupportMode.Proportional, DefenderBonus = 0f };
+            var r = new RuleSet { SupportMode = SupportMode.Proportional, DefenderUnderdogK = 0f };
             var b = Duel(SupportFen, "e3d5", r);
             Assert.AreEqual(0.5f, b.Support, Eps);
             Assert.AreEqual(0.25f, b.Pressure, Eps);
@@ -150,7 +150,7 @@ namespace PawnStorm.Core.Tests
         [Test]
         public void Board_PinnedSupporter_ExcludedWhenPinsMatter()
         {
-            var b = Duel(PinnedSupporterFen, "c3d5", new RuleSet { IgnorePinsForSupport = false, DefenderBonus = 0f });
+            var b = Duel(PinnedSupporterFen, "c3d5", new RuleSet { IgnorePinsForSupport = false, DefenderUnderdogK = 0f });
             Assert.AreEqual(0, b.SupportCount);
             Assert.AreEqual(4f / 6f, b.Chance, Eps);
         }
@@ -165,32 +165,60 @@ namespace PawnStorm.Core.Tests
         }
 
         [Test]
-        public void DefenderBonus_FlatAmountAddedToDefense_DefaultIsOne()
+        public void DefenderUnderdog_WeakerDefenderGetsHalfTheGap()
         {
-            var r = new RuleSet(); // DefenderBonus 1 by default
-            var b = Duel("4k3/8/8/3p4/8/4N3/8/4K3 w - - 0 1", "e3d5", r);
-            Assert.AreEqual(1f, b.DefenderBonus, Eps);
-            Assert.AreEqual(2f, b.Defense, Eps, "pawn 1 + bonus 1");
-            Assert.AreEqual(4f / 7f, b.Chance, Eps);
+            var r = new RuleSet(); // DefenderUnderdogK 0.5 by default, like UnderdogK
+            var queenTakesPawn = DuelMath.FromValues(9, 1, 0, 0, r);
+            Assert.AreEqual(4f, queenTakesPawn.DefenderUnderdog, Eps, "0.5 × (9 − 1)");
+            Assert.AreEqual(0f, queenTakesPawn.Underdog);
+            Assert.AreEqual(5f, queenTakesPawn.Defense, Eps);
+            Assert.AreEqual(10f / 16f, queenTakesPawn.Chance, Eps);
+
+            var knightTakesPawn = Duel("4k3/8/8/3p4/8/4N3/8/4K3 w - - 0 1", "e3d5", r);
+            Assert.AreEqual(1f, knightTakesPawn.DefenderUnderdog, Eps, "0.5 × (3 − 1)");
+            Assert.AreEqual(4f / 7f, knightTakesPawn.Chance, Eps);
         }
 
         [Test]
-        public void DefenderBonus_StacksWithSupportAndPressure()
+        public void DefenderUnderdog_MirrorsAttackerUnderdog_OnlyTheWeakerSideGetsIt()
         {
-            var r = new RuleSet { DefenderBonus = 2f };
-            var b = Duel(SupportFen, "e3d5", r);
-            Assert.AreEqual(2f, b.DefenderBonus, Eps);
-            Assert.AreEqual(4f, b.Defense, Eps, "pawn 1 + bonus 2 + support 2 - pressure 1");
+            var r = new RuleSet();
+            var pawnTakesQueen = DuelMath.FromValues(1, 9, 0, 0, r);
+            Assert.AreEqual(4f, pawnTakesQueen.Underdog, Eps);
+            Assert.AreEqual(0f, pawnTakesQueen.DefenderUnderdog, "a stronger defender gets nothing");
+            Assert.AreEqual(6f / 16f, pawnTakesQueen.Chance, Eps);
+
+            var even = DuelMath.FromValues(5, 5, 0, 0, r);
+            Assert.AreEqual(0f, even.Underdog);
+            Assert.AreEqual(0f, even.DefenderUnderdog);
+            Assert.AreEqual(0.5f, even.Chance, Eps);
         }
 
         [Test]
-        public void DefenderBonus_Configurable_ZeroDisablesIt()
+        public void DefenderUnderdog_StacksWithSupportAndPressure()
         {
-            var b = DuelMath.FromValues(3, 1, 0, 0, new RuleSet { DefenderBonus = 0f });
-            Assert.AreEqual(0f, b.DefenderBonus);
+            var b = Duel(SupportFen, "e3d5", new RuleSet());
+            Assert.AreEqual(1f, b.DefenderUnderdog, Eps);
+            Assert.AreEqual(3f, b.Defense, Eps, "pawn 1 + стойкость 1 + support 2 − pressure 1");
+        }
+
+        [Test]
+        public void DefenderUnderdog_ConfigurableAndSanitized()
+        {
+            var b = DuelMath.FromValues(9, 1, 0, 0, new RuleSet { DefenderUnderdogK = 0f });
+            Assert.AreEqual(0f, b.DefenderUnderdog);
             Assert.AreEqual(1f, b.Defense, Eps);
-            var bad = new RuleSet { DefenderBonus = -5f }.Sanitize();
-            Assert.AreEqual(0f, bad.DefenderBonus);
+            Assert.AreEqual(1f, new RuleSet { DefenderUnderdogK = 5f }.Sanitize().DefenderUnderdogK);
+            Assert.AreEqual(0f, new RuleSet { DefenderUnderdogK = -5f }.Sanitize().DefenderUnderdogK);
+        }
+
+        [Test]
+        public void BreakdownText_ShowsDefenderUnderdog()
+        {
+            var b = DuelMath.FromValues(9, 1, 0, 0, new RuleSet());
+            b.AttackerType = PieceType.Queen;
+            b.DefenderType = PieceType.Pawn;
+            Assert.AreEqual("Ферзь 9 → 9  |  Пешка 1 + стойкость 4 → 5  |  Шанс атаки: 62%", b.ToString()); // 62.5 rounds half to even
         }
 
         [Test]

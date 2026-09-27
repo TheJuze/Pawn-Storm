@@ -148,7 +148,7 @@ namespace PawnStorm.Core.Tests
         public void Odds_FollowMiniGame()
         {
             var resolvers = new IDuelResolver[] { new InstantResolver(), new CardsResolver() };
-            var b = DuelMath.FromValues(9, 9, 0, 0, new RuleSet { DefenderBonus = 0f }); // chance 0.5, dice 2×d10 vs d10
+            var b = DuelMath.FromValues(9, 9, 0, 0, new RuleSet { DefenderUnderdogK = 0f }); // chance 0.5, dice 2×d10 vs d10
             b.AttackerType = PieceType.Queen;
             var cards = VsAISession.OddsFor(new RuleSet { MiniGameId = CardsResolver.IdValue }, resolvers)(b);
             Assert.AreEqual(0.5f, cards.Success, 1e-6f);

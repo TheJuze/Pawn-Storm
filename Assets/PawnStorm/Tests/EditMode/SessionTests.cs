@@ -451,7 +451,7 @@ namespace PawnStorm.Core.Tests
         [Test]
         public void InstantDice_MinChance_GrowsTheWeakerDie()
         {
-            var r = new RuleSet { DefenderBonus = 0f }; // MinChance 0.05
+            var r = new RuleSet { DefenderUnderdogK = 0f }; // MinChance 0.05
             foreach (var (a, d) in new[] { (1f, 100f), (1f, 30f), (9f, 1f), (100f, 0f), (2f, 2f) })
             {
                 DuelBreakdown b = DuelMath.FromValues(a, d, 0, 0, r);
@@ -463,7 +463,7 @@ namespace PawnStorm.Core.Tests
             DuelBreakdown even = DuelMath.FromValues(9, 9, 0, 0, r);
             even.AttackerType = PieceType.Queen;
             Assert.AreEqual((10, 10), InstantResolver.Dice(even), "no floor needed: dice untouched");
-            var none = new RuleSet { MinChance = 0f, UnderdogK = 0f, DefenderBonus = 0f };
+            var none = new RuleSet { MinChance = 0f, UnderdogK = 0f, DefenderUnderdogK = 0f };
             DuelBreakdown lopsided = DuelMath.FromValues(1, 100, 0, 0, none);
             lopsided.AttackerType = PieceType.Pawn;
             Assert.AreEqual((2, 101), InstantResolver.Dice(lopsided), "MinChance 0: no floor");
@@ -514,7 +514,7 @@ namespace PawnStorm.Core.Tests
             Assert.AreEqual(7, InstantResolver.AttackValue(7, 2));
             Assert.AreEqual(5, InstantResolver.AttackValue(1, 5));
 
-            var b = DuelMath.FromValues(9, 9, 0, 0, new RuleSet { DefenderBonus = 0f });
+            var b = DuelMath.FromValues(9, 9, 0, 0, new RuleSet { DefenderUnderdogK = 0f });
             b.AttackerType = PieceType.Queen;
             Assert.AreEqual(0.10f, new InstantResolver().Odds(b).Draw, 1e-6f);
             b.AttackerType = PieceType.King;

@@ -6,13 +6,13 @@ using UnityEngine.UIElements;
 namespace PawnStorm.Game
 {
     /// <summary>
-    /// Visual duel breakdown: piece icons, ⚡ underdog bonus, 🔰 defender bonus, 🛡 support, ⚔ pressure,
+    /// Visual duel breakdown: piece icons, ⚡ underdog bonus, 🔰 defender's underdog bonus (стойкость), 🛡 support, ⚔ pressure,
     /// attack total in green, defence total in red, and an attack / tie / defence odds bar.
     /// </summary>
     public static class BreakdownView
     {
         public const string UnderdogIcon = "⚡";
-        public const string DefenderBonusIcon = "🔰";
+        public const string DefenderUnderdogIcon = "🔰";
         public const string SupportIcon = "🛡";
         public const string PressureIcon = "⚔";
         public const string BlockedIcon = "⛔";
@@ -44,7 +44,7 @@ namespace PawnStorm.Game
             VisualElement def = Ui.El("bd-row", root);
             Ui.PieceIcon(assets, b.DefenderType, defender, "bd-piece", def);
             Ui.Lbl($"{PieceNames.Ru(b.DefenderType)} {F(b.DefenderBase)}", "bd-text", def);
-            if (b.DefenderBonus > 0.001f) Term(def, "+", DefenderBonusIcon, F(b.DefenderBonus), "бонус", "bd-defender-bonus");
+            if (b.DefenderUnderdog > 0.001f) Term(def, "+", DefenderUnderdogIcon, F(b.DefenderUnderdog), "стойкость", "bd-defender-underdog");
             if (b.Support > 0.001f) Term(def, "+", SupportIcon, F(b.Support), $"защита ×{b.SupportCount}", "bd-support");
             if (b.Pressure > 0.001f) Term(def, "−", PressureIcon, F(b.Pressure), $"давление ×{b.PressureCount}", "bd-pressure");
             Ui.Lbl("=", "bd-eq", def);

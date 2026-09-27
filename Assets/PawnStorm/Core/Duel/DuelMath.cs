@@ -70,10 +70,11 @@ namespace PawnStorm.Core
         {
             float underdog = a < d ? r.UnderdogK * (d - a) : 0f;
             float attack = a + underdog;
-            float defense = Math.Max(0f, d + r.DefenderBonus + support - pressure);
+            float defenderUnderdog = d < a ? r.DefenderUnderdogK * (a - d) : 0f;
+            float defense = Math.Max(0f, d + defenderUnderdog + support - pressure);
             float raw = (attack + 1f) / (attack + defense + 2f);
             b.Underdog = underdog;
-            b.DefenderBonus = r.DefenderBonus;
+            b.DefenderUnderdog = defenderUnderdog;
             b.Attack = attack;
             b.Defense = defense;
             b.RawChance = raw;

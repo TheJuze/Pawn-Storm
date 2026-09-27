@@ -76,7 +76,7 @@ namespace PawnStorm.Game
 
             Section("Шанс дуэли");
             FloatRow("Дерзость (UnderdogK, 0…1)", () => r.UnderdogK, v => r.UnderdogK = v);
-            FloatRow("Бонус защищающейся фигуры", () => r.DefenderBonus, v => r.DefenderBonus = v);
+            FloatRow("Стойкость (DefenderUnderdogK, 0…1)", () => r.DefenderUnderdogK, v => r.DefenderUnderdogK = v);
             EnumRow("Режим поддержки", () => r.SupportMode, v => r.SupportMode = v,
                 (SupportMode.Flat, "Фиксированно за фигуру"), (SupportMode.Proportional, "Пропорционально силе"));
             FloatRow("Защита за фигуру (Flat)", () => r.DefenderSupportPerPiece, v => r.DefenderSupportPerPiece = v);

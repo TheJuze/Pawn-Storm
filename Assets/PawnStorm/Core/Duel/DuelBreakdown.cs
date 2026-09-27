@@ -16,8 +16,8 @@ namespace PawnStorm.Core
         public float DefenderBase;
         /// <summary>Underdog bonus UnderdogK·(d − a) when a &lt; d.</summary>
         public float Underdog;
-        /// <summary>Flat bonus every defending piece gets (RuleSet.DefenderBonus).</summary>
-        public float DefenderBonus;
+        /// <summary>Defender's mirror of the underdog bonus: DefenderUnderdogK·(a − d) when d &lt; a.</summary>
+        public float DefenderUnderdog;
         public int SupportCount;
         /// <summary>Added to d, already capped.</summary>
         public float Support;
@@ -49,7 +49,7 @@ namespace PawnStorm.Core
             att += $" → {F(Attack)}";
 
             string def = $"{PieceNames.Ru(DefenderType)} {F(DefenderBase)}";
-            if (DefenderBonus > 0f) def += $" + бонус {F(DefenderBonus)}";
+            if (DefenderUnderdog > 0f) def += $" + стойкость {F(DefenderUnderdog)}";
             if (Support > 0f) def += $" + защита {F(Support)}";
             if (Pressure > 0f) def += $" − давление {F(Pressure)}";
             def += $" → {F(Defense)}";
