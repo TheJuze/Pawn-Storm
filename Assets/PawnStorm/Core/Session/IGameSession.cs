@@ -97,6 +97,8 @@ namespace PawnStorm.Core
         Task<bool> SubmitMove(Move move);
         /// <summary>Odds the UI shows for a capture (the configured mini-game's, averaged in random mode).</summary>
         DuelOdds PreviewOdds(Move capture);
+        /// <summary>Same for a capture in another position, e.g. a <see cref="PieceThreats"/> copy where the other side moves.</summary>
+        DuelOdds PreviewOdds(Position pos, Move capture);
 
         bool CanOfferDraw(Side side);
         void OfferDraw(Side side);

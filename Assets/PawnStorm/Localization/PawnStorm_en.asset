@@ -1046,6 +1046,42 @@ MonoBehaviour:
     m_Localized: "The arrow stopped at {0}% (attack sector 0\u2013{1}%)"
     m_Metadata:
       m_Items: []
+  - m_Id: 258374871539712
+    m_Localized: Duel statistics
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705536
+    m_Localized: '  in attack'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705537
+    m_Localized: '  in defence'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705538
+    m_Localized: Expected wins
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705539
+    m_Localized: Luck (wins above expected)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705540
+    m_Localized: No duels this game.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705541
+    m_Localized: Ties
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705542
+    m_Localized: Duel statistics
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705543
+    m_Localized: Duels won
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

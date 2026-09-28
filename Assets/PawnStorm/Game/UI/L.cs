@@ -1,17 +1,24 @@
+using System.Collections;
 using PawnStorm.Core;
 using UnityEngine.Localization.Settings;
 
 namespace PawnStorm.Game
 {
     /// <summary>
-    /// Localized text lookup against the "PawnStorm" string table. <see cref="Init"/> must run once at boot
-    /// (blocks until Localization finished loading) before any <see cref="T(string,object[])"/> call.
+    /// Localized text lookup against the "PawnStorm" string table. <see cref="Load"/> must finish before any
+    /// <see cref="T(string,object[])"/> call, and again after every locale change (the database drops its tables
+    /// on a locale switch). Loading is async-only: WebGL does not allow WaitForCompletion on Addressables.
     /// </summary>
     public static class L
     {
         public const string Table = "PawnStorm";
 
-        public static void Init() => LocalizationSettings.InitializationOperation.WaitForCompletion();
+        /// <summary>Waits for Localization to initialize and the table of the selected locale to load.</summary>
+        public static IEnumerator Load()
+        {
+            yield return LocalizationSettings.InitializationOperation;
+            yield return LocalizationSettings.StringDatabase.GetTableAsync(Table);
+        }
 
         /// <summary>Looks up <paramref name="key"/> in the current locale, formatting Smart String {0}, {1}… args.</summary>
         public static string T(string key, params object[] args) => Resolve(key, args);

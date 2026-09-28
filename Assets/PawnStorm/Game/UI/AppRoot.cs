@@ -1,3 +1,5 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using PawnStorm.Core;
@@ -39,9 +41,15 @@ namespace PawnStorm.Game
             }
             _doc = GetComponent<UIDocument>();
             Sfx = GetComponent<Sfx>();
-            L.Init();
+            StartCoroutine(Boot());
+        }
+
+        IEnumerator Boot()
+        {
+            yield return LocalizationSettings.InitializationOperation;
             Settings = SettingsStore.Load(SettingsStore.DefaultPath, CreateDefaultRules());
             ApplyLocale();
+            yield return L.Load();
             Sfx.Enabled = Settings.sound;
             VisualElement root = _doc.rootVisualElement;
             if (assets.styles != null && !root.styleSheets.Contains(assets.styles)) root.styleSheets.Add(assets.styles);
@@ -80,12 +88,19 @@ namespace PawnStorm.Game
         /// <summary>Available UI languages as (locale code, native name), in a fixed order.</summary>
         public IEnumerable<Locale> Languages => LocalizationSettings.AvailableLocales.Locales;
 
-        /// <summary>Switches the UI language, saves it and re-shows the current screen with the new text.</summary>
-        public void SetLanguage(string code)
+        /// <summary>Switches the UI language and saves it; <paramref name="onReady"/> runs once the new strings are loaded.</summary>
+        public void SetLanguage(string code, Action onReady)
         {
             Settings.language = code;
             ApplyLocale();
             SaveSettings();
+            StartCoroutine(AfterLoad(onReady));
+        }
+
+        static IEnumerator AfterLoad(Action onReady)
+        {
+            yield return L.Load();
+            onReady?.Invoke();
         }
 
         void ApplyLocale()

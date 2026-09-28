@@ -416,3 +416,14 @@
 .duel-replay-move { font-size: 18px; color: var(--text); -unity-text-align: middle-center; margin-bottom: 8px; }
 .duel-replay-detail { font-size: 18px; color: var(--text-strong); -unity-text-align: middle-center; margin-top: 10px; }
 .duel-panel .duel-status { white-space: normal; }
+
+/* ---------- inspected piece, duel statistics ---------- */
+.square.inspected { background-color: rgba(40, 90, 170, 0.5); }
+.duel-stats { margin: 8px 0 14px 0; min-width: 380px; }
+.duel-stats-row { flex-direction: row; padding: 3px 0; border-bottom-width: 1px; border-color: rgba(255, 255, 255, 0.08); }
+.duel-stats-label { flex-grow: 1; font-size: 17px; color: var(--text); }
+.duel-stats-cell { width: 110px; font-size: 17px; color: var(--text-strong); -unity-text-align: middle-right; }
+.duel-stats-head .duel-stats-cell { -unity-font-style: bold; overflow: hidden; text-overflow: ellipsis; }
+.duel-stats-main .duel-stats-label, .duel-stats-main .duel-stats-cell { -unity-font-style: bold; }
+.duel-stats-luck .duel-stats-cell { color: #e5c07b; }
+.duel-stats-none { font-size: 17px; color: var(--text); }

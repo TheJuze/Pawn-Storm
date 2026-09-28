@@ -37,7 +37,7 @@ namespace PawnStorm.Game
             foreach (var locale in _app.Languages)
             {
                 var l = locale;
-                Ui.Btn(l.Identifier.CultureInfo?.NativeName ?? l.Identifier.Code, () => { _app.SetLanguage(l.Identifier.Code); Rebuild(); }, "chip", lang);
+                Ui.Btn(l.Identifier.CultureInfo?.NativeName ?? l.Identifier.Code, () => _app.SetLanguage(l.Identifier.Code, Rebuild), "chip", lang);
             }
 
             VisualElement presets = Ui.El("chips", card);

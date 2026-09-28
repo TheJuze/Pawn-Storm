@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 namespace PawnStorm.Core
 {
     /// <summary>
-    /// Human against the expectimax AI. The AI searches on a background thread over a copy of the position;
+    /// Human against the expectimax AI. The AI searches via <see cref="IAiRunner"/> (a background thread by default) over a copy of the position;
     /// its move is applied on the caller's synchronization context (Unity main thread) and dropped if the
     /// game moved on meanwhile. Takebacks are immediate (limited by TakebackLimitVsAI); draw offers are
     /// answered at once: accepted when the AI's static evaluation is ≤ −1.
@@ -19,6 +19,7 @@ namespace PawnStorm.Core
         readonly Side _ai;
         readonly AiPlayer _player;
         readonly int _minThinkMs;
+        readonly IAiRunner _runner;
         int _takebacksUsed;
 
         /// <summary>Last AI search task (tests await it).</summary>
@@ -28,7 +29,8 @@ namespace PawnStorm.Core
 
         public VsAISession(RuleSet rules, TimeControl timeControl, ITimeSource time, IRandom random, IDuelInteraction duels,
                            Side humanSide, int level, IReadOnlyList<IDuelResolver> resolvers = null,
-                           string humanName = "You", string aiName = null, Position start = null, int minThinkMs = 350)
+                           string humanName = "You", string aiName = null, Position start = null, int minThinkMs = 350,
+                           IAiRunner runner = null)
             : base(rules,
                    humanSide == Side.White ? new PlayerInfo(humanName, PlayerKind.Human) : new PlayerInfo(aiName ?? AiName(level), PlayerKind.AI),
                    humanSide == Side.Black ? new PlayerInfo(humanName, PlayerKind.Human) : new PlayerInfo(aiName ?? AiName(level), PlayerKind.AI),
@@ -39,6 +41,7 @@ namespace PawnStorm.Core
             _player = new AiPlayer(Rules, Math.Max(1, Math.Min(3, level)), new SeededRandom(unchecked((ulong)random.NextInt(int.MaxValue))),
                                    OddsFor(Rules, Resolvers));
             _minThinkMs = minThinkMs;
+            _runner = runner ?? ThreadPoolAiRunner.Instance;
         }
 
         static string AiName(int level) => $"AI · level {level}";
@@ -67,8 +70,8 @@ namespace PawnStorm.Core
             Move move;
             try
             {
-                Task delay = _minThinkMs > 0 ? Task.Delay(_minThinkMs, ct) : Task.CompletedTask;
-                move = await Task.Run(() => _player.ChooseMove(snapshot, candidates, ct, excluded, history, ledger), ct);
+                Task delay = _minThinkMs > 0 ? _runner.Delay(_minThinkMs, ct) : Task.CompletedTask;
+                move = await _runner.Search(() => _player.ChooseMove(snapshot, candidates, ct, excluded, history, ledger), ct);
                 await delay;
             }
             catch (OperationCanceledException) { return; }

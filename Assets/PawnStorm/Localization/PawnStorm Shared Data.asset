@@ -1035,6 +1035,42 @@ MonoBehaviour:
     m_Key: wheel.stopped
     m_Metadata:
       m_Items: []
+  - m_Id: 258374871539712
+    m_Key: menu.duel_stats
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705536
+    m_Key: stats.attack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705537
+    m_Key: stats.defense
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705538
+    m_Key: stats.expected
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705539
+    m_Key: stats.luck
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705540
+    m_Key: stats.none
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705541
+    m_Key: stats.ties
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705542
+    m_Key: stats.title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 258374896705543
+    m_Key: stats.wins
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

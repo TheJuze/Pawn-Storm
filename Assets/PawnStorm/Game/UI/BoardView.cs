@@ -20,6 +20,13 @@ namespace PawnStorm.Game
         bool _flipped;
         bool _showCoords = true;
 
+        // Move planning (lichess style): right-drag draws an arrow, right-click circles a square, left click clears.
+        readonly VisualElement _annotations;
+        readonly Dictionary<(int from, int to), Color> _arrows = new Dictionary<(int, int), Color>();
+        readonly Dictionary<int, Color> _circles = new Dictionary<int, Color>();
+        int _dragFrom = -1, _dragTo = -1;
+        Color _dragColor;
+
         public event Action<int> SquareClicked;
         /// <summary>Square under the pointer, -1 when it leaves the board. Second argument: pointer position in panel space.</summary>
         public event Action<int, Vector2> SquareHovered;
@@ -32,8 +39,25 @@ namespace PawnStorm.Game
             {
                 int s = sq;
                 var cell = Ui.El(Squares.IsLight(sq) ? "square light" : "square dark", this);
-                cell.RegisterCallback<PointerDownEvent>(e => { if (e.button == 0) SquareClicked?.Invoke(s); });
-                cell.RegisterCallback<PointerEnterEvent>(e => SquareHovered?.Invoke(s, e.position));
+                cell.RegisterCallback<PointerDownEvent>(e =>
+                {
+                    if (e.button == 0)
+                    {
+                        ClearAnnotations();
+                        SquareClicked?.Invoke(s);
+                    }
+                    else if (e.button == 1)
+                    {
+                        _dragFrom = _dragTo = s;
+                        _dragColor = AnnotationColor(e.shiftKey, e.ctrlKey || e.commandKey, e.altKey);
+                        _annotations.MarkDirtyRepaint();
+                    }
+                });
+                cell.RegisterCallback<PointerEnterEvent>(e =>
+                {
+                    if (_dragFrom >= 0 && _dragTo != s) { _dragTo = s; _annotations.MarkDirtyRepaint(); }
+                    SquareHovered?.Invoke(s, e.position);
+                });
                 _squares[sq] = cell;
 
                 // Move hint drawn over any square colour: a dot for a quiet move, a ring for a capture (lichess style).
@@ -51,7 +75,22 @@ namespace PawnStorm.Game
                 _badges[sq].pickingMode = PickingMode.Ignore;
                 _badges[sq].style.display = DisplayStyle.None;
             }
-            RegisterCallback<PointerLeaveEvent>(e => SquareHovered?.Invoke(-1, e.position));
+            // Over the pieces, under the poof effects.
+            _annotations = Ui.El("board-annotations", this);
+            _annotations.pickingMode = PickingMode.Ignore;
+            _annotations.style.position = UnityEngine.UIElements.Position.Absolute;
+            _annotations.style.left = 0;
+            _annotations.style.top = 0;
+            _annotations.style.right = 0;
+            _annotations.style.bottom = 0;
+            _annotations.generateVisualContent += DrawAnnotations;
+
+            RegisterCallback<PointerUpEvent>(e => { if (e.button == 1) FinishAnnotation(); });
+            RegisterCallback<PointerLeaveEvent>(e =>
+            {
+                CancelAnnotation();
+                SquareHovered?.Invoke(-1, e.position);
+            });
             Layout();
         }
 
@@ -79,6 +118,7 @@ namespace PawnStorm.Game
                 _fileLabels[sq].style.display = _showCoords && row == 7 ? DisplayStyle.Flex : DisplayStyle.None;
                 _rankLabels[sq].style.display = _showCoords && col == 0 ? DisplayStyle.Flex : DisplayStyle.None;
             }
+            _annotations?.MarkDirtyRepaint();
         }
 
         public void SetPosition(Position pos)
@@ -92,7 +132,7 @@ namespace PawnStorm.Game
             }
         }
 
-        static readonly string[] HighlightClasses = { "selected", "target", "target-capture", "target-blocked", "target-risky", "last-move", "in-check", "hovered", "no-moves" };
+        static readonly string[] HighlightClasses = { "selected", "target", "target-capture", "target-blocked", "target-risky", "last-move", "in-check", "hovered", "no-moves", "inspected" };
 
         public void ClearHighlights()
         {
@@ -162,6 +202,116 @@ namespace PawnStorm.Game
                     fx.RemoveFromHierarchy();
                 }
             }).Every(16);
+        }
+
+        // ---- move planning: arrows and circles ----
+
+        static readonly Color Green = new Color(0.08f, 0.47f, 0.11f, 0.8f);
+        static readonly Color Red = new Color(0.53f, 0.13f, 0.13f, 0.8f);
+        static readonly Color Blue = new Color(0.0f, 0.19f, 0.53f, 0.8f);
+        static readonly Color Yellow = new Color(0.9f, 0.63f, 0.0f, 0.8f);
+
+        /// <summary>Plain: green; Shift: red; Ctrl: blue; Alt: yellow.</summary>
+        static Color AnnotationColor(bool shift, bool ctrl, bool alt) => shift ? Red : ctrl ? Blue : alt ? Yellow : Green;
+
+        public void ClearAnnotations()
+        {
+            CancelAnnotation();
+            if (_arrows.Count == 0 && _circles.Count == 0) return;
+            _arrows.Clear();
+            _circles.Clear();
+            _annotations.MarkDirtyRepaint();
+        }
+
+        void CancelAnnotation()
+        {
+            if (_dragFrom < 0) return;
+            _dragFrom = _dragTo = -1;
+            _annotations.MarkDirtyRepaint();
+        }
+
+        /// <summary>Drawing the same mark again in the same colour erases it; another colour repaints it.</summary>
+        void FinishAnnotation()
+        {
+            if (_dragFrom < 0) return;
+            if (_dragFrom == _dragTo) Toggle(_circles, _dragFrom, _dragColor);
+            else Toggle(_arrows, (_dragFrom, _dragTo), _dragColor);
+            _dragFrom = _dragTo = -1;
+            _annotations.MarkDirtyRepaint();
+        }
+
+        static void Toggle<TKey>(Dictionary<TKey, Color> marks, TKey key, Color color)
+        {
+            if (marks.TryGetValue(key, out Color old) && old == color) marks.Remove(key);
+            else marks[key] = color;
+        }
+
+        Vector2 Center(int sq, float cell)
+        {
+            int col = _flipped ? 7 - Squares.File(sq) : Squares.File(sq);
+            int row = _flipped ? Squares.Rank(sq) : 7 - Squares.Rank(sq);
+            return new Vector2((col + 0.5f) * cell, (row + 0.5f) * cell);
+        }
+
+        void DrawAnnotations(MeshGenerationContext mgc)
+        {
+            float cell = _annotations.contentRect.width / 8f;
+            if (cell <= 0f) return;
+            Painter2D p = mgc.painter2D;
+            foreach (var c in _circles) Circle(p, c.Key, c.Value, cell);
+            foreach (var a in _arrows) Arrow(p, a.Key.from, a.Key.to, a.Value, cell);
+            if (_dragFrom >= 0)
+            {
+                // The mark being drawn is paler until the button is released.
+                Color preview = _dragColor;
+                preview.a *= 0.6f;
+                if (_dragTo == _dragFrom) Circle(p, _dragFrom, preview, cell);
+                else if (_dragTo >= 0) Arrow(p, _dragFrom, _dragTo, preview, cell);
+            }
+        }
+
+        void Circle(Painter2D p, int sq, Color color, float cell)
+        {
+            float width = cell * 0.07f;
+            p.strokeColor = color;
+            p.lineWidth = width;
+            p.BeginPath();
+            p.Arc(Center(sq, cell), cell * 0.5f - width * 0.5f, new Angle(0f, AngleUnit.Degree), new Angle(360f, AngleUnit.Degree));
+            p.Stroke();
+        }
+
+        /// <summary>Straight arrow centre to centre; a knight jump bends into an L, first along the long leg.</summary>
+        void Arrow(Painter2D p, int from, int to, Color color, float cell)
+        {
+            Vector2 a = Center(from, cell), b = Center(to, cell);
+            int df = Math.Abs(Squares.File(to) - Squares.File(from)), dr = Math.Abs(Squares.Rank(to) - Squares.Rank(from));
+            bool knight = df == 1 && dr == 2 || df == 2 && dr == 1;
+            Vector2 corner = Mathf.Abs(b.x - a.x) > Mathf.Abs(b.y - a.y) ? new Vector2(b.x, a.y) : new Vector2(a.x, b.y);
+            Vector2 last = knight ? corner : a;
+
+            float head = cell * 0.42f, halfWidth = cell * 0.2f;
+            Vector2 dir = (b - last).normalized;
+            Vector2 tip = b - dir * cell * 0.1f;
+            Vector2 baseMid = tip - dir * head;
+            Vector2 normal = new Vector2(-dir.y, dir.x);
+
+            p.strokeColor = color;
+            p.lineWidth = cell * 0.16f;
+            p.lineCap = LineCap.Butt;
+            p.lineJoin = LineJoin.Miter;
+            p.BeginPath();
+            p.MoveTo(a);
+            if (knight) p.LineTo(corner);
+            p.LineTo(baseMid);
+            p.Stroke();
+
+            p.fillColor = color;
+            p.BeginPath();
+            p.MoveTo(tip);
+            p.LineTo(baseMid + normal * halfWidth);
+            p.LineTo(baseMid - normal * halfWidth);
+            p.ClosePath();
+            p.Fill();
         }
 
         public void Mark(int sq, string cls)

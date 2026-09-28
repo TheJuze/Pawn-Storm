@@ -98,6 +98,8 @@ namespace PawnStorm.Core
 
         public DuelOdds PreviewOdds(Move capture) => DuelResolvers.Expected(Rules, _resolvers, Match.Preview(capture));
 
+        public DuelOdds PreviewOdds(Position pos, Move capture) => DuelResolvers.Expected(Rules, _resolvers, DuelMath.Compute(pos, capture, Rules));
+
         /// <summary>Plays a legal move for the side to move (humans via <see cref="SubmitMove"/>, AI directly).</summary>
         protected async Task<bool> PlayMove(Move move)
         {

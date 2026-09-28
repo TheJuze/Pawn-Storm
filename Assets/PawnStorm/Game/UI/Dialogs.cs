@@ -30,12 +30,17 @@ namespace PawnStorm.Game
         public int OpenCount { get; private set; }
 
         /// <summary>Shows a modal with buttons; returns the index of the pressed one (-1 if cancelled).</summary>
-        public async Task<int> Choice(string title, string text, CancellationToken ct, params string[] buttons)
+        public Task<int> Choice(string title, string text, CancellationToken ct, params string[] buttons) =>
+            Choice(title, text, null, ct, buttons);
+
+        /// <summary>Same with extra <paramref name="content"/> between the text and the buttons.</summary>
+        public async Task<int> Choice(string title, string text, VisualElement content, CancellationToken ct, params string[] buttons)
         {
             VisualElement veil = Ui.El("modal-veil", _layer);
             VisualElement box = Ui.El("modal", veil);
             Ui.Lbl(title, "modal-title", box);
             if (!string.IsNullOrEmpty(text)) Ui.Lbl(text, "modal-text", box);
+            if (content != null) box.Add(content);
             VisualElement row = Ui.El("modal-buttons", box);
             var tcs = new TaskCompletionSource<int>();
             for (int i = 0; i < buttons.Length; i++)

@@ -58,6 +58,11 @@ namespace PawnStorm.Game
         bool _flipped;
         int _view = Live;
         int _selected = -1;
+        /// <summary>Piece looked at without moving it (enemy, or any piece off your turn): its capture chances.</summary>
+        int _inspected = -1;
+        Side _inspectedSide;
+        readonly List<Move> _threats = new List<Move>(), _threatsBlocked = new List<Move>();
+        Position _threatPos;
         int _hover = -1;
         Vector2 _hoverPos;
         int _seenAttempts;
@@ -152,7 +157,8 @@ namespace PawnStorm.Game
             var time = new StopwatchTimeSource();
             if (c.Mode == GameMode.VsAI)
                 return new VsAISession(c.Rules, c.TimeControl, time, random, host, c.HumanSide, c.AiLevel, resolvers,
-                    humanName: L.T("player.you"), aiName: L.T("player.ai_level", c.AiLevel), start: Start(c));
+                    humanName: L.T("player.you"), aiName: L.T("player.ai_level", c.AiLevel), start: Start(c),
+                    runner: MainThreadAiRunner.ForPlatform);
             return new LocalHotSeatSession(c.Rules, c.TimeControl, time, random, host, resolvers,
                 whiteName: L.T("side.white"), blackName: L.T("side.black"), start: Start(c));
         }
@@ -215,12 +221,22 @@ namespace PawnStorm.Game
                     _board.Mark(m.To, "target-blocked");
                 // Baldur's Gate style: chance to win each capture in the corner of the target.
                 foreach (Move m in _s.Match.LegalMoves.Where(m => m.From == _selected && m.IsCapture))
-                {
-                    DuelOdds odds = _s.PreviewOdds(m);
-                    int pct = Mathf.RoundToInt(odds.Success * 100f);
-                    _board.Badge(m.VictimSquare, pct + "%", pct >= 60 ? "good" : pct >= 35 ? "even" : "bad");
-                }
+                    OddsBadge(m.VictimSquare, _s.PreviewOdds(m));
                 if (!_s.Match.LegalMoves.Any(m => m.From == _selected)) _board.Mark(_selected, "no-moves");
+            }
+            Piece inspected = _inspected >= 0 ? _s.Match.Position[_inspected] : Piece.None;
+            if (_inspected >= 0 && (!live || inspected.IsNone || inspected.Side != _inspectedSide))
+                _inspected = -1; // the piece has gone
+            if (_inspected >= 0)
+            {
+                PieceThreats.Captures(_s.Match, _inspected, _threats, _threatsBlocked, out _threatPos);
+                _board.Mark(_inspected, "inspected");
+                foreach (Move m in _threatsBlocked) _board.Mark(m.To, "target-blocked");
+                foreach (Move m in _threats)
+                {
+                    _board.Mark(m.To, "target-capture");
+                    OddsBadge(m.VictimSquare, _s.PreviewOdds(_threatPos, m));
+                }
             }
             if (_hover >= 0) _board.Mark(_hover, "hovered");
 
@@ -247,6 +263,13 @@ namespace PawnStorm.Game
                 _app.Sfx.GameEnd();
                 ShowEndDialog();
             }
+        }
+
+        /// <summary>Attack chance in the corner of the target, coloured for the attacker.</summary>
+        void OddsBadge(int sq, DuelOdds odds)
+        {
+            int pct = Mathf.RoundToInt(odds.Success * 100f);
+            _board.Badge(sq, pct + "%", pct >= 60 ? "good" : pct >= 35 ? "even" : "bad");
         }
 
         void FillPanel(PlayerPanel panel, Side side, Position shown, List<TurnRecord> turns)
@@ -322,6 +345,7 @@ namespace PawnStorm.Game
                 else if (t.Move.IsCapture) _app.Sfx.Capture();
                 else _app.Sfx.Move();
                 if (IsLive) PuffDestroyed(t);
+                _board.ClearAnnotations(); // the plan was for the previous position
                 if (_view != Live) _view = Live; // a new move brings the view back to the game
             }
             _seenAttempts = attempts;
@@ -342,8 +366,10 @@ namespace PawnStorm.Game
         void OnSquareClicked(int sq)
         {
             if (!IsLive) { SetView(Live); return; }
+            if (_dialogs.OpenCount > 0) return;
             Side stm = SideToMove;
-            if (!_s.CanMove(stm) || _dialogs.OpenCount > 0) return;
+            Piece p = _s.Match.Position[sq];
+            if (!_s.CanMove(stm)) { Inspect(sq); return; }
 
             if (_selected >= 0 && _s.Match.LegalMoves.Any(m => m.From == _selected && m.To == sq))
             {
@@ -359,10 +385,21 @@ namespace PawnStorm.Game
                     return;
                 }
             }
-            Piece p = _s.Match.Position[sq];
+            if (!p.IsNone && p.Side != stm) { Inspect(sq); return; }
             // Any own piece can be selected; one without moves is marked and says why.
-            _selected = !p.IsNone && p.Side == stm && sq != _selected ? sq : -1;
+            _inspected = -1;
+            _selected = !p.IsNone && sq != _selected ? sq : -1;
             if (_selected >= 0 && !_s.Match.LegalMoves.Any(m => m.From == sq)) _dialogs.Toast(NoMovesReason(sq), 3f);
+            Refresh();
+        }
+
+        /// <summary>Shows (or, clicked again, hides) the capture chances of a piece that is not being moved.</summary>
+        void Inspect(int sq)
+        {
+            Piece p = _s.Match.Position[sq];
+            _selected = -1;
+            _inspected = !p.IsNone && sq != _inspected ? sq : -1;
+            _inspectedSide = p.Side;
             Refresh();
         }
 
@@ -437,9 +474,13 @@ namespace PawnStorm.Game
                 : $"{BreakdownView.BlockedIcon} {L.T("hint.no_moves_none")}";
         }
 
-        string WhyIllegal(Move m)
+        string WhyIllegal(Move m) => WhyIllegal(_s.Match.Position, m);
+
+        string WhyIllegal(Position pos, Move m)
         {
-            Msg reason = LegalityExplainer.WhyIllegal(_s.Match.Position, m, _s.Rules, _s.Match.ExcludedThisTurn);
+            // Retry exclusions belong to the live position only.
+            IReadOnlyCollection<Move> excluded = pos == _s.Match.Position ? _s.Match.ExcludedThisTurn : null;
+            Msg reason = LegalityExplainer.WhyIllegal(pos, m, _s.Rules, excluded);
             return reason != null ? L.T(reason) : L.T("illegal.unavailable");
         }
 
@@ -450,7 +491,9 @@ namespace PawnStorm.Game
         string HoverText(out VisualElement tooltip)
         {
             tooltip = null;
-            if (_hover < 0 || !IsLive || _s.Phase != SessionPhase.AwaitingMove) return "";
+            if (_hover < 0 || !IsLive) return "";
+            if (_inspected >= 0) return InspectHoverText(out tooltip);
+            if (_s.Phase != SessionPhase.AwaitingMove) return "";
             Side stm = SideToMove;
             Position pos = _s.Match.Position;
             // Chances only for the selected piece: nothing is shown before a piece is chosen.
@@ -474,7 +517,33 @@ namespace PawnStorm.Game
             Piece attacker = pos[best.From];
             DuelBreakdown b = _s.Match.Preview(best);
             tooltip = BreakdownView.Build(_assets, b, stm, odds, _s.Match.MateWarning(best));
-            string who = $"{L.T(PieceNames.Name(attacker.Type))} {Squares.Name(best.From)}";
+            return OddsLine(b, odds, attacker.Type, best.From);
+        }
+
+        /// <summary>Hover over a target of the inspected piece: the same breakdown, from that piece's side.</summary>
+        string InspectHoverText(out VisualElement tooltip)
+        {
+            tooltip = null;
+            bool Aims(Move m) => m.To == _hover || m.VictimSquare == _hover;
+            var captures = _threats.Where(Aims).ToList();
+            if (captures.Count == 0)
+            {
+                Move blocked = _threatsBlocked.FirstOrDefault(Aims);
+                if (!blocked.IsCapture) return "";
+                string reason = WhyIllegal(_threatPos, blocked);
+                tooltip = BreakdownView.Blocked(reason);
+                return $"{BreakdownView.BlockedIcon} {L.T("hint.blocked_capture", L.T(PieceNames.Name(_threatPos[blocked.From].Type)), Squares.Name(blocked.From), Squares.Name(_hover), reason)}";
+            }
+            Move best = captures.OrderByDescending(m => _s.PreviewOdds(_threatPos, m).Success).First();
+            DuelOdds odds = _s.PreviewOdds(_threatPos, best);
+            DuelBreakdown b = DuelMath.Compute(_threatPos, best, _s.Rules);
+            tooltip = BreakdownView.Build(_assets, b, _inspectedSide, odds);
+            return OddsLine(b, odds, _threatPos[best.From].Type, best.From);
+        }
+
+        static string OddsLine(DuelBreakdown b, DuelOdds odds, PieceType attacker, int from)
+        {
+            string who = $"{L.T(PieceNames.Name(attacker))} {Squares.Name(from)}";
             return b.IsAutoSuccess
                 ? L.T("hint.auto_success_takes", who)
                 : $"{L.T("duel.odds.attack")} {BreakdownView.Pct(odds.Success)}"
@@ -543,6 +612,7 @@ namespace PawnStorm.Game
             int count = _s.Record.Turns.Count;
             _view = index >= count - 1 ? Live : Math.Max(-1, index);
             _selected = -1;
+            _inspected = -1;
             Refresh();
         }
 
@@ -569,14 +639,15 @@ namespace PawnStorm.Game
             string sound = L.T(_app.Sfx.Enabled ? "menu.sound_on" : "menu.sound_off");
             string coords = L.T(_board.ShowCoordinates ? "menu.coords_on" : "menu.coords_off");
             int pick = await _dialogs.Choice(L.T("menu.title"), null, _life.Token,
-                L.T("menu.flip_board"), sound, coords, L.T("menu.export_pgn"), L.T("menu.exit_to_menu"), L.T("action.close"));
+                L.T("menu.flip_board"), sound, coords, L.T("menu.export_pgn"), L.T("menu.duel_stats"), L.T("menu.exit_to_menu"), L.T("action.close"));
             switch (pick)
             {
                 case 0: _flipped = !_flipped; Refresh(); break;
                 case 1: _app.Sfx.Enabled = _app.Settings.sound = !_app.Sfx.Enabled; _app.SaveSettings(); break;
                 case 2: _board.ShowCoordinates = _app.Settings.coordinates = !_board.ShowCoordinates; _app.SaveSettings(); break;
                 case 3: ExportPgn(); break;
-                case 4: _app.ShowMainMenu(); break;
+                case 4: ShowDuelStats(); break;
+                case 5: _app.ShowMainMenu(); break;
             }
         }
 
@@ -641,12 +712,24 @@ namespace PawnStorm.Game
             finally { _takebackDialog.Dispose(); _takebackDialog = null; }
         }
 
+        VisualElement DuelStatsElement() =>
+            DuelStatsView.Build(DuelStats.Compute(_s.Record.Turns), _s.Player(Side.White).Name, _s.Player(Side.Black).Name);
+
+        async void ShowDuelStats()
+        {
+            VisualElement panel = Ui.El("duel-panel");
+            Ui.Lbl(L.T("stats.title"), "duel-title", panel);
+            panel.Add(DuelStatsElement());
+            try { await _dialogs.ShowPanel(panel, _life.Token); }
+            catch (OperationCanceledException) { }
+        }
+
         async void ShowEndDialog()
         {
             try { await Ui.Delay(0.4f, _life.Token); }
             catch (OperationCanceledException) { return; }
             GameStatus st = _s.Match.Status;
-            int pick = await _dialogs.Choice(UiText.Result(st), UiText.Reason(st.Reason), _life.Token,
+            int pick = await _dialogs.Choice(UiText.Result(st), UiText.Reason(st.Reason), DuelStatsElement(), _life.Token,
                 L.T("action.rematch"), L.T("action.analysis"), L.T("menu.export_pgn"), L.T("menu.exit_to_menu"));
             switch (pick)
             {
@@ -684,7 +767,7 @@ namespace PawnStorm.Game
                 if (kb.escapeKey.wasPressedThisFrame) _dialogs.CloseTop();
                 return;
             }
-            if (kb.escapeKey.wasPressedThisFrame && _selected >= 0) { _selected = -1; Refresh(); return; }
+            if (kb.escapeKey.wasPressedThisFrame && (_selected >= 0 || _inspected >= 0)) { _selected = _inspected = -1; Refresh(); return; }
             if (kb.leftArrowKey.wasPressedThisFrame) StepView(-1);
             else if (kb.rightArrowKey.wasPressedThisFrame) StepView(+1);
             else if (kb.homeKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) SetView(-1);
