@@ -20,8 +20,8 @@ namespace PawnStorm.Game
             var ct = ctx.Cancellation;
             var (n, k) = HideSeekResolver.Layout(ctx.Breakdown.Chance);
             string defender = UiText.SideNom(ctx.Defender), attacker = UiText.SideNom(ctx.Attacker);
-            DuelUi.Frame f = DuelUi.Build(ctx, "Прятки",
-                $"{defender} прячутся в {k} из {n} клеток. {attacker} открывают одну: попали в укрытие — атака отбита.");
+            DuelUi.Frame f = DuelUi.Build(ctx, L.T(SharedResolver.NameKey),
+                L.T("hideseek.rules", defender, k, n, attacker));
 
             VisualElement grid = Ui.El("hs-grid", f.Body);
             var cells = new VisualElement[n];
@@ -36,15 +36,15 @@ namespace PawnStorm.Game
                 {
                     // The defender is about to invest effort: the attacker confirms the attack first.
                     ctx.Request.SetActor(ctx.Attacker);
-                    f.Status.text = $"{attacker}: атаковать?";
-                    Button go = Ui.Btn("Атаковать", null, "btn primary duel-roll", f.Panel);
+                    f.Status.text = L.T("hideseek.attack_prompt", attacker);
+                    Button go = Ui.Btn(L.T("action.attack"), null, "btn primary duel-roll", f.Panel);
                     bool committed = await DuelUi.CommitOrWithdraw(ctx, f, t => Ui.WaitClick(go, t));
                     go.RemoveFromHierarchy();
                     if (!committed) return DuelOutcome.Withdrawn;
                 }
                 else DuelUi.Committed(f);
                 if (ctx.Request.SameDevice && ctx.AttackerIsHuman)
-                    await DuelUi.PassDevice(ctx, ctx.Defender, $"выберите {k} укрытий");
+                    await DuelUi.PassDevice(ctx, ctx.Defender, L.T("hideseek.pass_pick_hides", k));
                 ctx.Request.SetActor(ctx.Defender);
                 hides = await PickHides(ctx, f, cells, k);
                 foreach (var c in cells) c.RemoveFromClassList("selected");
@@ -53,7 +53,7 @@ namespace PawnStorm.Game
             {
                 ctx.Request.SetActor(null); // nobody is choosing while spots are placed automatically
                 hides = HideSeekResolver.RandomHides(n, k, ctx.Random);
-                f.Status.text = "Укрытия расставлены";
+                f.Status.text = L.T("hideseek.hides_placed");
                 await Ui.Delay(0.3f * ctx.Speed, ct);
             }
 
@@ -62,9 +62,9 @@ namespace PawnStorm.Game
             if (ctx.AttackerIsHuman)
             {
                 if (manual && ctx.Request.SameDevice)
-                    await DuelUi.PassDevice(ctx, ctx.Attacker, "откройте одну клетку");
+                    await DuelUi.PassDevice(ctx, ctx.Attacker, L.T("hideseek.pass_open_cell"));
                 ctx.Request.SetActor(ctx.Attacker);
-                f.Status.text = $"{attacker}: откройте одну клетку";
+                f.Status.text = L.T("hideseek.open_cell_prompt", attacker);
                 foreach (var c in cells) c.AddToClassList("pickable");
                 if (manual)
                 {
@@ -81,7 +81,7 @@ namespace PawnStorm.Game
             else
             {
                 DuelUi.Committed(f);
-                f.Status.text = $"{attacker} выбирают…";
+                f.Status.text = L.T("hideseek.choosing", attacker);
                 await Ui.Delay(0.6f * ctx.Speed, ct);
                 pick = HideSeekResolver.RandomPick(n, ctx.Random);
             }
@@ -96,18 +96,18 @@ namespace PawnStorm.Game
                 Ui.PieceIcon(ctx.Assets, ctx.Request.Defender.Type, ctx.Defender, "hs-icon", cells[h]);
             }
             DuelVerdict hsVerdict = HideSeekResolver.Resolve(hides, pick);
-            return await DuelUi.Finish(ctx, f, hsVerdict, $"Открыта клетка {pick + 1} из {n}: {(hides.Contains(pick) ? "там защитник" : "пусто")}");
+            return await DuelUi.Finish(ctx, f, hsVerdict, L.T("hideseek.reveal", pick + 1, n, L.T(hides.Contains(pick) ? "hideseek.reveal.defender" : "hideseek.reveal.empty")));
         }
 
         static async Task<HashSet<int>> PickHides(DuelContext ctx, DuelUi.Frame f, VisualElement[] cells, int k)
         {
             var chosen = new HashSet<int>();
-            Button done = Ui.Btn("Готово", null, "btn primary duel-roll", f.Panel);
+            Button done = Ui.Btn(L.T("action.done"), null, "btn primary duel-roll", f.Panel);
             done.SetEnabled(false);
             string who = UiText.SideNom(ctx.Defender);
             void Update()
             {
-                f.Status.text = $"{who}: выберите укрытия ({chosen.Count}/{k})";
+                f.Status.text = L.T("hideseek.pick_hides", who, chosen.Count, k);
                 done.SetEnabled(chosen.Count == k);
             }
             var handlers = new EventCallback<PointerDownEvent>[cells.Length];

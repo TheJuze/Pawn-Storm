@@ -39,39 +39,56 @@ namespace PawnStorm.Core
 
         public int ChancePercent => (int)System.Math.Round(Chance * 100f);
 
-        /// <summary>«Пешка 1 + дерзость 4 → 5  |  Ферзь 9 + защита 2 − давление 1 → 10  |  Шанс атаки: 35%».</summary>
+        /// <summary>
+        /// Language-neutral debug text (logs, test messages):
+        /// "Pawn 1 + underdog 4 → 5  |  Queen 9 + support 2 − pressure 1 → 10  |  attack 35%".
+        /// </summary>
         public override string ToString()
         {
-            if (IsAutoSuccess) return $"{PieceNames.Ru(AttackerType)} берёт {PieceNames.RuAccusative(DefenderType)} без дуэли";
+            if (IsAutoSuccess) return $"{PieceNames.En(AttackerType)} takes {PieceNames.En(DefenderType)} without a duel";
 
-            string att = $"{PieceNames.Ru(AttackerType)} {F(AttackerBase)}";
-            if (Underdog > 0f) att += $" + дерзость {F(Underdog)}";
+            string att = $"{PieceNames.En(AttackerType)} {F(AttackerBase)}";
+            if (Underdog > 0f) att += $" + underdog {F(Underdog)}";
             att += $" → {F(Attack)}";
 
-            string def = $"{PieceNames.Ru(DefenderType)} {F(DefenderBase)}";
-            if (DefenderUnderdog > 0f) def += $" + стойкость {F(DefenderUnderdog)}";
-            if (Support > 0f) def += $" + защита {F(Support)}";
-            if (Pressure > 0f) def += $" − давление {F(Pressure)}";
+            string def = $"{PieceNames.En(DefenderType)} {F(DefenderBase)}";
+            if (DefenderUnderdog > 0f) def += $" + resilience {F(DefenderUnderdog)}";
+            if (Support > 0f) def += $" + support {F(Support)}";
+            if (Pressure > 0f) def += $" − pressure {F(Pressure)}";
             def += $" → {F(Defense)}";
 
-            return $"{att}  |  {def}  |  Шанс атаки: {ChancePercent}%";
+            return $"{att}  |  {def}  |  attack {ChancePercent}%";
         }
 
         static string F(float v) => v.ToString("0.##", CultureInfo.InvariantCulture);
     }
 
+    /// <summary>Piece names as translation keys: capitalised ("Ферзь"), inside a sentence ("ферзь"), accusative ("ферзя").</summary>
     public static class PieceNames
     {
-        public static string Ru(PieceType t) => t switch
+        public static Msg Name(PieceType t) => new Msg(t switch
         {
-            PieceType.Pawn => "Пешка", PieceType.Knight => "Конь", PieceType.Bishop => "Слон",
-            PieceType.Rook => "Ладья", PieceType.Queen => "Ферзь", PieceType.King => "Король", _ => "?"
-        };
+            PieceType.Pawn => "piece.pawn", PieceType.Knight => "piece.knight", PieceType.Bishop => "piece.bishop",
+            PieceType.Rook => "piece.rook", PieceType.Queen => "piece.queen", _ => "piece.king"
+        });
 
-        public static string RuAccusative(PieceType t) => t switch
+        public static Msg Lower(PieceType t) => new Msg(t switch
         {
-            PieceType.Pawn => "пешку", PieceType.Knight => "коня", PieceType.Bishop => "слона",
-            PieceType.Rook => "ладью", PieceType.Queen => "ферзя", PieceType.King => "короля", _ => "?"
+            PieceType.Pawn => "piece.pawn.lower", PieceType.Knight => "piece.knight.lower", PieceType.Bishop => "piece.bishop.lower",
+            PieceType.Rook => "piece.rook.lower", PieceType.Queen => "piece.queen.lower", _ => "piece.king.lower"
+        });
+
+        public static Msg Accusative(PieceType t) => new Msg(t switch
+        {
+            PieceType.Pawn => "piece.pawn.acc", PieceType.Knight => "piece.knight.acc", PieceType.Bishop => "piece.bishop.acc",
+            PieceType.Rook => "piece.rook.acc", PieceType.Queen => "piece.queen.acc", _ => "piece.king.acc"
+        });
+
+        /// <summary>English name, for debug text only.</summary>
+        public static string En(PieceType t) => t switch
+        {
+            PieceType.Pawn => "Pawn", PieceType.Knight => "Knight", PieceType.Bishop => "Bishop",
+            PieceType.Rook => "Rook", PieceType.Queen => "Queen", PieceType.King => "King", _ => "?"
         };
     }
 }

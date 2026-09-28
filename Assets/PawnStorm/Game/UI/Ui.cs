@@ -71,34 +71,34 @@ namespace PawnStorm.Game
         }
     }
 
-    /// <summary>Russian UI strings that depend on game state.</summary>
+    /// <summary>Localized UI strings that depend on game state.</summary>
     public static class UiText
     {
-        public static string SideNom(Side s) => s == Side.White ? "Белые" : "Чёрные";
-        public static string SideGen(Side s) => s == Side.White ? "белых" : "чёрных";
-        public static string SideIns(Side s) => s == Side.White ? "белыми" : "чёрными";
+        public static string SideNom(Side s) => L.T(s == Side.White ? "side.white" : "side.black");
+        public static string SideGen(Side s) => L.T(s == Side.White ? "side.white.gen" : "side.black.gen");
+        public static string SideIns(Side s) => L.T(s == Side.White ? "side.white.ins" : "side.black.ins");
 
         public static string Result(GameStatus s) => s.Result switch
         {
-            GameResult.WhiteWins => "Белые победили",
-            GameResult.BlackWins => "Чёрные победили",
-            GameResult.Draw when s.Reason == GameEndReason.Aborted => "Партия прервана",
-            GameResult.Draw => "Ничья",
+            GameResult.WhiteWins => L.T("result.white_wins"),
+            GameResult.BlackWins => L.T("result.black_wins"),
+            GameResult.Draw when s.Reason == GameEndReason.Aborted => L.T("result.aborted"),
+            GameResult.Draw => L.T("result.draw"),
             _ => ""
         };
 
         public static string Reason(GameEndReason r) => r switch
         {
-            GameEndReason.Checkmate => "мат",
-            GameEndReason.Stalemate => "пат",
-            GameEndReason.ThreefoldRepetition => "троекратное повторение",
-            GameEndReason.FiftyMoveRule => "правило 50 ходов",
-            GameEndReason.InsufficientMaterial => "недостаточно материала",
-            GameEndReason.Timeout => "время истекло",
-            GameEndReason.TimeoutVsLoneKing => "время истекло, но у соперника только король",
-            GameEndReason.Resignation => "сдача",
-            GameEndReason.DrawAgreement => "по соглашению",
-            GameEndReason.Aborted => "до первых ходов",
+            GameEndReason.Checkmate => L.T("reason.checkmate"),
+            GameEndReason.Stalemate => L.T("reason.stalemate"),
+            GameEndReason.ThreefoldRepetition => L.T("reason.threefold"),
+            GameEndReason.FiftyMoveRule => L.T("reason.fifty_move"),
+            GameEndReason.InsufficientMaterial => L.T("reason.insufficient_material"),
+            GameEndReason.Timeout => L.T("reason.timeout"),
+            GameEndReason.TimeoutVsLoneKing => L.T("reason.timeout_lone_king"),
+            GameEndReason.Resignation => L.T("reason.resignation"),
+            GameEndReason.DrawAgreement => L.T("reason.draw_agreement"),
+            GameEndReason.Aborted => L.T("reason.aborted"),
             _ => ""
         };
 
@@ -106,26 +106,27 @@ namespace PawnStorm.Game
 
         public static string FailText(FailureReport f) => f.Result switch
         {
-            FailResult.DefenderTookSquare => "атакующий погиб, защитник занял " + Squares.Name(f.DefenderTo)
-                + (f.DefenderPromotion != PieceType.None ? $" и превратился в: {PieceNames.Ru(f.DefenderPromotion)}" : ""),
-            FailResult.DefenderPinnedStayed => "атакующий погиб, связанный защитник остался на месте",
-            FailResult.Bounced => "отскок, ход потрачен",
-            FailResult.KingBounced => "король отскочил",
-            FailResult.AttackerDied => "атакующий погиб",
-            FailResult.BothDestroyed => "ничья — обе фигуры погибли",
-            FailResult.AttackerWounded => f.WoundApplied ? "атакующий ранен (−1 сила)" : "атакующий ранен, но сила уже минимальна",
-            _ => "провал"
+            FailResult.DefenderTookSquare => f.DefenderPromotion != PieceType.None
+                ? L.T("fail.take_square.promote", Squares.Name(f.DefenderTo), L.T(PieceNames.Accusative(f.DefenderPromotion)))
+                : L.T("fail.take_square", Squares.Name(f.DefenderTo)),
+            FailResult.DefenderPinnedStayed => L.T("fail.defender_pinned_stayed"),
+            FailResult.Bounced => L.T("fail.bounced"),
+            FailResult.KingBounced => L.T("fail.king_bounced"),
+            FailResult.AttackerDied => L.T("fail.attacker_died"),
+            FailResult.BothDestroyed => L.T("fail.both_destroyed"),
+            FailResult.AttackerWounded => L.T(f.WoundApplied ? "fail.attacker_wounded" : "fail.attacker_wounded_minimal"),
+            _ => L.T("fail.generic")
         };
 
-        /// <summary>"Конь e3 × пешка d5: провал (43%) — атакующий погиб, защитник занял e3".</summary>
+        /// <summary>"Конь e3 × пешка d5: успех (43%)" / localized equivalent.</summary>
         public static string DuelSummary(PlyRecord p)
         {
             TurnResult t = p.Turn;
             int pct = Mathf.RoundToInt(p.Chance * 100f);
-            string head = $"{PieceNames.Ru(t.Mover.Type)} {Squares.Name(t.Move.From)} × {PieceNames.RuAccusative(t.Victim.Type)} {Squares.Name(t.Move.VictimSquare)}";
-            if (t.Verdict == DuelVerdict.Success) return $"{head}: успех ({pct}%)";
-            if (t.Verdict == DuelVerdict.Draw) return $"{head}: ничья ({Mathf.RoundToInt(p.DrawChance * 100f)}%) — обе фигуры погибли";
-            return $"{head}: провал ({pct}%) — {FailText(t.Failure)}";
+            string head = $"{L.T(PieceNames.Name(t.Mover.Type))} {Squares.Name(t.Move.From)} × {L.T(PieceNames.Accusative(t.Victim.Type))} {Squares.Name(t.Move.VictimSquare)}";
+            if (t.Verdict == DuelVerdict.Success) return L.T("duel.summary.success", head, pct);
+            if (t.Verdict == DuelVerdict.Draw) return L.T("duel.summary.draw", head, Mathf.RoundToInt(p.DrawChance * 100f));
+            return L.T("duel.summary.fail", head, pct, FailText(t.Failure));
         }
     }
 }

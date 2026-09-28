@@ -46,7 +46,7 @@ namespace PawnStorm.Core.Tests
             // Failed Rxf8 relocates the rook to f1: back-rank mate — still legal, but the player is warned.
             var mate = NewMatch("k4r2/8/8/8/8/8/6PP/5R1K w - - 0 1", new RuleSet());
             Assert.IsTrue(Has(mate, "f1f8"));
-            StringAssert.Contains("мат", mate.MateWarning(M(mate, "f1f8")));
+            StringAssert.Contains("mate", MsgTestUtil.Flat(mate.MateWarning(M(mate, "f1f8"))));
             // No warnings under Allow.
             var allow = NewMatch("k4r2/8/8/8/8/8/6PP/5R1K w - - 0 1", new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.Allow });
             Assert.IsNull(allow.MateWarning(M(allow, "f1f8")));

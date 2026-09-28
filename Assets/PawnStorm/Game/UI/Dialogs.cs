@@ -130,7 +130,7 @@ namespace PawnStorm.Game
             veil.Add(panel);
             var tcs = new TaskCompletionSource<bool>();
             Button close = Ui.Btn("×", () => tcs.TrySetResult(true), "duel-close", panel);
-            close.tooltip = "Закрыть (Esc)";
+            close.tooltip = L.T("action.close_esc");
             veil.RegisterCallback<PointerDownEvent>(e => { if (e.target == veil) tcs.TrySetResult(true); });
             System.Action previous = _closeTop;
             _closeTop = () => tcs.TrySetResult(true);

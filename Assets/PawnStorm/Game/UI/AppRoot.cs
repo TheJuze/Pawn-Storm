@@ -1,6 +1,9 @@
 using System.Collections.Generic;
+using System.Linq;
 using PawnStorm.Core;
 using UnityEngine;
+using UnityEngine.Localization;
+using UnityEngine.Localization.Settings;
 using UnityEngine.TextCore.Text;
 using UnityEngine.UIElements;
 
@@ -36,7 +39,9 @@ namespace PawnStorm.Game
             }
             _doc = GetComponent<UIDocument>();
             Sfx = GetComponent<Sfx>();
+            L.Init();
             Settings = SettingsStore.Load(SettingsStore.DefaultPath, CreateDefaultRules());
+            ApplyLocale();
             Sfx.Enabled = Settings.sound;
             VisualElement root = _doc.rootVisualElement;
             if (assets.styles != null && !root.styleSheets.Contains(assets.styles)) root.styleSheets.Add(assets.styles);
@@ -70,6 +75,27 @@ namespace PawnStorm.Game
         {
             try { SettingsStore.Save(SettingsStore.DefaultPath, Settings); }
             catch (System.Exception e) { Debug.LogException(e); }
+        }
+
+        /// <summary>Available UI languages as (locale code, native name), in a fixed order.</summary>
+        public IEnumerable<Locale> Languages => LocalizationSettings.AvailableLocales.Locales;
+
+        /// <summary>Switches the UI language, saves it and re-shows the current screen with the new text.</summary>
+        public void SetLanguage(string code)
+        {
+            Settings.language = code;
+            ApplyLocale();
+            SaveSettings();
+        }
+
+        void ApplyLocale()
+        {
+            string code = string.IsNullOrEmpty(Settings.language)
+                ? (Application.systemLanguage == SystemLanguage.Russian ? "ru" : "en")
+                : Settings.language;
+            Locale locale = LocalizationSettings.AvailableLocales.Locales.FirstOrDefault(l => l.Identifier.Code == code)
+                             ?? LocalizationSettings.AvailableLocales.Locales.FirstOrDefault();
+            if (locale != null) LocalizationSettings.SelectedLocale = locale;
         }
 
         public void ShowMainMenu() => Show(new MainMenuScreen(this));

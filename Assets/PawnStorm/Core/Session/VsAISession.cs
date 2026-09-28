@@ -28,7 +28,7 @@ namespace PawnStorm.Core
 
         public VsAISession(RuleSet rules, TimeControl timeControl, ITimeSource time, IRandom random, IDuelInteraction duels,
                            Side humanSide, int level, IReadOnlyList<IDuelResolver> resolvers = null,
-                           string humanName = "Вы", string aiName = null, Position start = null, int minThinkMs = 350)
+                           string humanName = "You", string aiName = null, Position start = null, int minThinkMs = 350)
             : base(rules,
                    humanSide == Side.White ? new PlayerInfo(humanName, PlayerKind.Human) : new PlayerInfo(aiName ?? AiName(level), PlayerKind.AI),
                    humanSide == Side.Black ? new PlayerInfo(humanName, PlayerKind.Human) : new PlayerInfo(aiName ?? AiName(level), PlayerKind.AI),
@@ -41,7 +41,7 @@ namespace PawnStorm.Core
             _minThinkMs = minThinkMs;
         }
 
-        static string AiName(int level) => $"ИИ · уровень {level}";
+        static string AiName(int level) => $"AI · level {level}";
 
         /// <summary>Odds duels are really played with: the configured mini-game's, or the average in RandomEachDuel mode.</summary>
         public static Func<DuelBreakdown, DuelOdds> OddsFor(RuleSet rules, IReadOnlyList<IDuelResolver> resolvers) =>
@@ -102,7 +102,7 @@ namespace PawnStorm.Core
             if (eval <= DrawAcceptThreshold) Finish(GameStatus.Draw(GameEndReason.DrawAgreement));
             else
             {
-                Notify("ИИ отклонил предложение ничьей");
+                Notify(new Msg("notice.ai_declined_draw"));
                 RaiseChanged();
             }
         }

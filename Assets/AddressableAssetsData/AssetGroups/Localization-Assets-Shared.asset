@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbb281ee3bf0b054c82ac2347e9e782c, type: 3}
+  m_Name: Localization-Assets-Shared
+  m_EditorClassIdentifier: Unity.Addressables.Editor::UnityEditor.AddressableAssets.Settings.AddressableAssetGroup
+  m_GroupName: Localization-Assets-Shared
+  m_GUID: 882b7d8bb7fa29f47ab1886fc824d660
+  m_SerializeEntries:
+  - m_GUID: 8651bad32d3d6204d986ee38335858f2
+    m_Address: Assets/PawnStorm/Localization/PawnStorm Shared Data.asset
+    m_ReadOnly: 1
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  m_ReadOnly: 1
+  m_Settings: {fileID: 11400000, guid: a88a47455d4690f428eef7babbfb0430, type: 2}
+  m_SchemaSet:
+    m_Schemas:
+    - {fileID: 11400000, guid: 7489105f6ad25f148946a4cd82d75518, type: 2}
+    - {fileID: 11400000, guid: 9e281c3fdcee10846ac0f1a023cd18d4, type: 2}
+    - {fileID: 11400000, guid: d87bb54f775406247a8b7fc055876eeb, type: 2}

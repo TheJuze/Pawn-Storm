@@ -15,7 +15,7 @@ namespace PawnStorm.Game
             public VisualElement Panel;
             public VisualElement Body;
             public Label Status;
-            /// <summary>"Отменить атаку": visible while a human attacker has not committed yet.</summary>
+            /// <summary>Withdraw button: visible while a human attacker has not committed yet.</summary>
             public Button Withdraw;
             /// <summary>× in the corner: the same withdrawal.</summary>
             public Button Close;
@@ -26,13 +26,13 @@ namespace PawnStorm.Game
         {
             var f = new Frame { Panel = Ui.El("duel-panel", ctx.Root) };
             f.Close = Ui.Btn("×", ctx.RequestWithdraw, "duel-close", f.Panel);
-            f.Close.tooltip = "Отменить атаку (Esc)";
-            Ui.Lbl($"Дуэль · {gameName}", "duel-title", f.Panel);
+            f.Close.tooltip = L.T("duel.withdraw_esc");
+            Ui.Lbl(L.T("duel.title_live", gameName), "duel-title", f.Panel);
             f.Panel.Add(BreakdownView.Build(ctx.Assets, ctx.Breakdown, ctx.Attacker, ctx.Odds, showOdds: showOdds));
             if (!string.IsNullOrEmpty(rules)) Ui.Lbl(rules, "duel-rules", f.Panel);
             f.Body = Ui.El("duel-body", f.Panel);
             f.Status = Ui.Lbl("", "duel-status", f.Panel);
-            f.Withdraw = Ui.Btn("Отменить атаку (Esc)", ctx.RequestWithdraw, "btn duel-withdraw", f.Panel);
+            f.Withdraw = Ui.Btn(L.T("duel.withdraw_esc"), ctx.RequestWithdraw, "btn duel-withdraw", f.Panel);
             f.Withdraw.style.display = ctx.CanWithdraw ? DisplayStyle.Flex : DisplayStyle.None;
             f.Close.style.display = f.Withdraw.style.display;
             return f;
@@ -87,7 +87,7 @@ namespace PawnStorm.Game
         {
             Committed(f);
             bool win = verdict == DuelVerdict.Success;
-            string head = verdict == DuelVerdict.Draw ? "Ничья — обе фигуры погибли!" : win ? "Атака удалась!" : "Атака отбита!";
+            string head = L.T(verdict == DuelVerdict.Draw ? "duel.result.draw" : win ? "duel.result.win" : "duel.result.lose");
             f.Status.text = string.IsNullOrEmpty(detail) ? head : detail + "\n" + head;
             if (detail != null) ctx.Request.Trace.Detail = detail;
             if (verdict == DuelVerdict.Draw) f.Status.AddToClassList("tie");
@@ -105,9 +105,9 @@ namespace PawnStorm.Game
         {
             ctx.Request.SetActor(null); // nobody's clock runs while the device changes hands
             VisualElement cover = Ui.El("pass-screen", ctx.Root);
-            Ui.Lbl("Передайте устройство", "pass-title", cover);
-            Ui.Lbl($"{UiText.SideNom(to)}: {what}.\n{UiText.SideNom(to.Opponent())}, не подсматривайте!", "pass-text", cover);
-            Button ready = Ui.Btn("Я готов", null, "btn primary pass-btn", cover);
+            Ui.Lbl(L.T("duel.pass_device.title"), "pass-title", cover);
+            Ui.Lbl(L.T("duel.pass_device.text", UiText.SideNom(to), what, UiText.SideNom(to.Opponent())), "pass-text", cover);
+            Button ready = Ui.Btn(L.T("duel.pass_device.ready"), null, "btn primary pass-btn", cover);
             try { await Ui.WaitClick(ready, ctx.Cancellation); }
             finally { cover.RemoveFromHierarchy(); }
         }

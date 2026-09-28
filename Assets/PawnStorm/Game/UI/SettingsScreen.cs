@@ -7,12 +7,12 @@ using UnityEngine.UIElements;
 
 namespace PawnStorm.Game
 {
-    /// <summary>All RuleSet parameters, presets, reset to defaults; saved to JSON on "Сохранить".</summary>
+    /// <summary>All RuleSet parameters, presets, reset to defaults; saved to JSON on "Save".</summary>
     public sealed class SettingsScreen : IScreen
     {
         readonly AppRoot _app;
-        readonly ScrollView _form;
-        readonly Label _note;
+        ScrollView _form;
+        Label _note;
         RuleSet _rules;
 
         public VisualElement Root { get; }
@@ -21,19 +21,33 @@ namespace PawnStorm.Game
         {
             _app = app;
             _rules = app.Settings.rules.Clone();
-
             Root = Ui.El("settings-screen");
+            Rebuild();
+        }
+
+        /// <summary>Rebuilds every label from the current locale, keeping the in-progress <see cref="_rules"/> draft.</summary>
+        void Rebuild()
+        {
+            Root.Clear();
             VisualElement card = Ui.El("settings-card", Root);
-            Ui.Lbl("Настройки", "menu-title settings-title", card);
+            Ui.Lbl(L.T("settings.title"), "menu-title settings-title", card);
+
+            VisualElement lang = Ui.El("chips", card);
+            Ui.Lbl(L.T("settings.language"), "settings-inline-label", lang);
+            foreach (var locale in _app.Languages)
+            {
+                var l = locale;
+                Ui.Btn(l.Identifier.CultureInfo?.NativeName ?? l.Identifier.Code, () => { _app.SetLanguage(l.Identifier.Code); Rebuild(); }, "chip", lang);
+            }
 
             VisualElement presets = Ui.El("chips", card);
-            Ui.Lbl("Пресеты:", "settings-inline-label", presets);
-            foreach (string name in RulePresets.Names)
+            Ui.Lbl(L.T("settings.presets"), "settings-inline-label", presets);
+            foreach (string id in RulePresets.Names)
             {
-                string n = name;
-                Ui.Btn(n, () => ApplyPreset(RulePresets.ByName(n), n), "chip", presets);
+                string presetId = id;
+                Ui.Btn(L.T(RulePresets.NameKey(presetId)), () => ApplyPreset(RulePresets.ByName(presetId), L.T(RulePresets.NameKey(presetId))), "chip", presets);
             }
-            Ui.Btn("Сбросить по умолчанию", () => ApplyPreset(_app.CreateDefaultRules(), "по умолчанию"), "chip", presets);
+            Ui.Btn(L.T("settings.reset_default"), () => ApplyPreset(_app.CreateDefaultRules(), L.T("settings.reset_default")), "chip", presets);
 
             _form = new ScrollView(ScrollViewMode.Vertical);
             _form.AddToClassList("settings-form");
@@ -41,8 +55,8 @@ namespace PawnStorm.Game
 
             _note = Ui.Lbl("", "settings-note", card);
             VisualElement buttons = Ui.El("settings-buttons", card);
-            Ui.Btn("Сохранить", Save, "btn primary", buttons);
-            Ui.Btn("Отмена", _app.ShowMainMenu, "btn", buttons);
+            Ui.Btn(L.T("settings.save"), Save, "btn primary", buttons);
+            Ui.Btn(L.T("settings.cancel"), _app.ShowMainMenu, "btn", buttons);
 
             BuildForm();
         }
@@ -51,7 +65,7 @@ namespace PawnStorm.Game
         {
             _rules = preset;
             BuildForm();
-            _note.text = $"Применён пресет «{name}». Не забудьте сохранить.";
+            _note.text = L.T("settings.preset_applied", name);
         }
 
         void Save()
@@ -66,59 +80,59 @@ namespace PawnStorm.Game
             _form.Clear();
             RuleSet r = _rules;
 
-            Section("Сила фигур");
-            FloatRow("Пешка", () => r.PawnPower, v => r.PawnPower = v);
-            FloatRow("Конь", () => r.KnightPower, v => r.KnightPower = v);
-            FloatRow("Слон", () => r.BishopPower, v => r.BishopPower = v);
-            FloatRow("Ладья", () => r.RookPower, v => r.RookPower = v);
-            FloatRow("Ферзь", () => r.QueenPower, v => r.QueenPower = v);
-            FloatRow("Король, когда бьёт сам", () => r.KingAttackPower, v => r.KingAttackPower = v);
+            Section(L.T("settings.section.power"));
+            FloatRow(L.T("settings.power.pawn"), () => r.PawnPower, v => r.PawnPower = v);
+            FloatRow(L.T("settings.power.knight"), () => r.KnightPower, v => r.KnightPower = v);
+            FloatRow(L.T("settings.power.bishop"), () => r.BishopPower, v => r.BishopPower = v);
+            FloatRow(L.T("settings.power.rook"), () => r.RookPower, v => r.RookPower = v);
+            FloatRow(L.T("settings.power.queen"), () => r.QueenPower, v => r.QueenPower = v);
+            FloatRow(L.T("settings.power.king"), () => r.KingAttackPower, v => r.KingAttackPower = v);
 
-            Section("Шанс дуэли");
-            FloatRow("Дерзость (UnderdogK, 0…1)", () => r.UnderdogK, v => r.UnderdogK = v);
-            FloatRow("Стойкость (DefenderUnderdogK, 0…1)", () => r.DefenderUnderdogK, v => r.DefenderUnderdogK = v);
-            EnumRow("Режим поддержки", () => r.SupportMode, v => r.SupportMode = v,
-                (SupportMode.Flat, "Фиксированно за фигуру"), (SupportMode.Proportional, "Пропорционально силе"));
-            FloatRow("Защита за фигуру (Flat)", () => r.DefenderSupportPerPiece, v => r.DefenderSupportPerPiece = v);
-            FloatRow("Предел защиты", () => r.DefenderSupportCap, v => r.DefenderSupportCap = v);
-            FloatRow("Давление за фигуру (Flat)", () => r.PressurePerPiece, v => r.PressurePerPiece = v);
-            FloatRow("Предел давления", () => r.PressureCap, v => r.PressureCap = v);
-            FloatRow("Коэффициент (Proportional)", () => r.SupportFactor, v => r.SupportFactor = v);
-            BoolRow("Связанные фигуры тоже поддерживают", () => r.IgnorePinsForSupport, v => r.IgnorePinsForSupport = v);
-            FloatRow("Минимальный шанс любой стороны (0…0.49)", () => r.MinChance, v => r.MinChance = v);
+            Section(L.T("settings.section.odds"));
+            FloatRow(L.T("settings.underdog_k"), () => r.UnderdogK, v => r.UnderdogK = v);
+            FloatRow(L.T("settings.defender_underdog_k"), () => r.DefenderUnderdogK, v => r.DefenderUnderdogK = v);
+            EnumRow(L.T("settings.support_mode"), () => r.SupportMode, v => r.SupportMode = v,
+                (SupportMode.Flat, L.T("settings.support_mode.flat")), (SupportMode.Proportional, L.T("settings.support_mode.proportional")));
+            FloatRow(L.T("settings.support_per_piece"), () => r.DefenderSupportPerPiece, v => r.DefenderSupportPerPiece = v);
+            FloatRow(L.T("settings.support_cap"), () => r.DefenderSupportCap, v => r.DefenderSupportCap = v);
+            FloatRow(L.T("settings.pressure_per_piece"), () => r.PressurePerPiece, v => r.PressurePerPiece = v);
+            FloatRow(L.T("settings.pressure_cap"), () => r.PressureCap, v => r.PressureCap = v);
+            FloatRow(L.T("settings.support_factor"), () => r.SupportFactor, v => r.SupportFactor = v);
+            BoolRow(L.T("settings.ignore_pins"), () => r.IgnorePinsForSupport, v => r.IgnorePinsForSupport = v);
+            FloatRow(L.T("settings.min_chance"), () => r.MinChance, v => r.MinChance = v);
 
-            Section("Исходы и легальность");
-            EnumRow("Если атака провалилась", () => r.FailedAttackOutcome, v => r.FailedAttackOutcome = v,
-                (FailedAttackOutcome.WinnerTakesSquare, "Победитель занимает клетку"),
-                (FailedAttackOutcome.Bounce, "Отскок"),
-                (FailedAttackOutcome.AttackerDies, "Атакующий погибает"),
-                (FailedAttackOutcome.Wounded, "Атакующий ранен (−1 сила)"));
-            EnumRow("Рискованное взятие (что может случиться с вашим королём при провале)", () => r.RiskyCapturePolicy, v => r.RiskyCapturePolicy = v,
-                (RiskyCapturePolicy.WarnMate, "Разрешено, но предупреждать о мате"),
-                (RiskyCapturePolicy.ForbidCheck, "Нельзя даже шах (строго)"),
-                (RiskyCapturePolicy.Allow, "Разрешено без предупреждений"));
-            EnumRow("Взятие шахующей фигуры", () => r.CheckEscapeRule, v => r.CheckEscapeRule = v,
-                (CheckEscapeRule.AutoSuccess, "Без дуэли (автоуспех)"), (CheckEscapeRule.MustMoveAgain, "Дуэль; при провале ходить ещё раз"));
+            Section(L.T("settings.section.outcomes"));
+            EnumRow(L.T("settings.failed_outcome"), () => r.FailedAttackOutcome, v => r.FailedAttackOutcome = v,
+                (FailedAttackOutcome.WinnerTakesSquare, L.T("settings.failed_outcome.winner_takes_square")),
+                (FailedAttackOutcome.Bounce, L.T("settings.failed_outcome.bounce")),
+                (FailedAttackOutcome.AttackerDies, L.T("settings.failed_outcome.attacker_dies")),
+                (FailedAttackOutcome.Wounded, L.T("settings.failed_outcome.wounded")));
+            EnumRow(L.T("settings.risky_policy"), () => r.RiskyCapturePolicy, v => r.RiskyCapturePolicy = v,
+                (RiskyCapturePolicy.WarnMate, L.T("settings.risky_policy.warn_mate")),
+                (RiskyCapturePolicy.ForbidCheck, L.T("settings.risky_policy.forbid_check")),
+                (RiskyCapturePolicy.Allow, L.T("settings.risky_policy.allow")));
+            EnumRow(L.T("settings.check_escape"), () => r.CheckEscapeRule, v => r.CheckEscapeRule = v,
+                (CheckEscapeRule.AutoSuccess, L.T("settings.check_escape.auto_success")), (CheckEscapeRule.MustMoveAgain, L.T("settings.check_escape.must_move_again")));
 
-            Section("Мини-игры");
-            EnumRow("Мини-игра", () => r.MiniGameMode, v => r.MiniGameMode = v,
-                (MiniGameMode.Specific, "Выбранная"), (MiniGameMode.RandomEachDuel, "Случайная на каждую дуэль"));
+            Section(L.T("settings.section.minigames"));
+            EnumRow(L.T("settings.minigame_mode"), () => r.MiniGameMode, v => r.MiniGameMode = v,
+                (MiniGameMode.Specific, L.T("settings.minigame_mode.specific")), (MiniGameMode.RandomEachDuel, L.T("settings.minigame_mode.random")));
             List<IDuelResolver> games = _app.Resolvers();
-            ChoiceRow("Выбранная мини-игра", games.Select(g => g.DisplayName).ToList(),
+            ChoiceRow(L.T("settings.chosen_minigame"), games.Select(g => L.T(g.NameKey)).ToList(),
                 () => Math.Max(0, games.FindIndex(g => g.Id == r.MiniGameId)),
                 i => r.MiniGameId = games[i].Id);
-            BoolRow("Прятки: укрытия человека расставляет автомат", () => r.HideSeekAutoPlaceForHuman, v => r.HideSeekAutoPlaceForHuman = v);
-            BoolRow("Быстрые анимации", () => r.AnimationsFast, v => r.AnimationsFast = v);
+            BoolRow(L.T("settings.hideseek_auto_place"), () => r.HideSeekAutoPlaceForHuman, v => r.HideSeekAutoPlaceForHuman = v);
+            BoolRow(L.T("settings.fast_animations"), () => r.AnimationsFast, v => r.AnimationsFast = v);
 
-            Section("Часы, отмена хода, материал");
-            EnumRow("Часы во время дуэли", () => r.ClockDuringDuel, v => r.ClockDuringDuel = v,
-                (ClockDuringDuel.Paused, "Стоят"), (ClockDuringDuel.ActorPays, "Идут у того, кто выбирает"));
-            EnumRow("Отмена хода с дуэлью", () => r.TakebackDuelPolicy, v => r.TakebackDuelPolicy = v,
-                (TakebackDuelPolicy.ReplayRecorded, "Повторять записанный исход"),
-                (TakebackDuelPolicy.ForbidAfterDuel, "Запрещена"),
-                (TakebackDuelPolicy.Reroll, "Перебрасывать (песочница)"));
-            IntRow("Лимит отмен против ИИ (−1 = без лимита)", () => r.TakebackLimitVsAI, v => r.TakebackLimitVsAI = v);
-            BoolRow("Материал учитывает ранения", () => r.MaterialCountsWounds, v => r.MaterialCountsWounds = v);
+            Section(L.T("settings.section.clock"));
+            EnumRow(L.T("settings.clock_during_duel"), () => r.ClockDuringDuel, v => r.ClockDuringDuel = v,
+                (ClockDuringDuel.Paused, L.T("settings.clock_during_duel.paused")), (ClockDuringDuel.ActorPays, L.T("settings.clock_during_duel.actor_pays")));
+            EnumRow(L.T("settings.takeback_policy"), () => r.TakebackDuelPolicy, v => r.TakebackDuelPolicy = v,
+                (TakebackDuelPolicy.ReplayRecorded, L.T("settings.takeback_policy.replay")),
+                (TakebackDuelPolicy.ForbidAfterDuel, L.T("settings.takeback_policy.forbid")),
+                (TakebackDuelPolicy.Reroll, L.T("settings.takeback_policy.reroll")));
+            IntRow(L.T("settings.takeback_limit"), () => r.TakebackLimitVsAI, v => r.TakebackLimitVsAI = v);
+            BoolRow(L.T("settings.material_wounds"), () => r.MaterialCountsWounds, v => r.MaterialCountsWounds = v);
         }
 
         // ---- row builders ----

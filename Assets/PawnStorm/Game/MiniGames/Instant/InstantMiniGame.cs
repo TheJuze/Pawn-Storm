@@ -20,7 +20,7 @@ namespace PawnStorm.Game
         public async Task<DuelOutcome> Play(DuelContext ctx)
         {
             var ct = ctx.Cancellation;
-            DuelUi.Frame f = DuelUi.Build(ctx, "Мгновенно", null, showOdds: false);
+            DuelUi.Frame f = DuelUi.Build(ctx, L.T(SharedResolver.NameKey), null, showOdds: false);
 
             var (attackSides, defenseSides) = InstantResolver.Dice(ctx.Breakdown);
             bool attackBoosted = attackSides > InstantResolver.DiceSides(ctx.Breakdown.Attack);
@@ -30,12 +30,12 @@ namespace PawnStorm.Game
             DuelOdds odds = ctx.Odds;
 
             VisualElement legend = Ui.El("dice-legend", f.Body);
-            Ui.Lbl($"атака 2×d{attackSides} (лучший) · {Percent(odds.Success)}", "dice-chip attack", legend);
-            if (tieKills) Ui.Lbl($"ничья: гибнут оба · {Percent(odds.Draw)}", "dice-chip tie", legend);
-            else Ui.Lbl("ничья → переброс", "dice-chip tie", legend);
-            Ui.Lbl($"защита d{defenseSides} · {Percent(odds.Fail)}", "dice-chip defense", legend);
+            Ui.Lbl(L.T("instant.attack_chip", attackSides, Percent(odds.Success)), "dice-chip attack", legend);
+            if (tieKills) Ui.Lbl(L.T("instant.tie_chip", Percent(odds.Draw)), "dice-chip tie", legend);
+            else Ui.Lbl(L.T("instant.tie_reroll_chip"), "dice-chip tie", legend);
+            Ui.Lbl(L.T("instant.defense_chip", defenseSides, Percent(odds.Fail)), "dice-chip defense", legend);
             if (attackBoosted || defenseBoosted)
-                Ui.Lbl($"Кубик {(attackBoosted ? "атаки" : "защиты")} увеличен: шанс слабой стороны не ниже {Mathf.RoundToInt(ctx.Breakdown.MinChance * 100f)}%", "dice-note", f.Body);
+                Ui.Lbl(L.T("instant.die_boosted", L.T(attackBoosted ? "instant.die_attack" : "instant.die_defense"), Mathf.RoundToInt(ctx.Breakdown.MinChance * 100f)), "dice-note", f.Body);
 
             VisualElement dice = Ui.El("dice-row", f.Body);
             VisualElement attackPair = Ui.El("dice-pair", dice);
@@ -47,18 +47,18 @@ namespace PawnStorm.Game
             var rightDie = new DieView(defenseSides, DieView.Tone.Defense);
             dice.Add(rightDie);
 
-            Button roll = Ui.Btn("Бросить кубики", null, "btn primary duel-roll", f.Panel);
+            Button roll = Ui.Btn(L.T("instant.roll"), null, "btn primary duel-roll", f.Panel);
 
             if (ctx.AttackerIsHuman)
             {
-                f.Status.text = $"{UiText.SideNom(ctx.Attacker)} атакуют — бросайте!";
+                f.Status.text = L.T("instant.roll_prompt", UiText.SideNom(ctx.Attacker));
                 ctx.Request.SetActor(ctx.Attacker);
                 bool committed = await DuelUi.CommitOrWithdraw(ctx, f, t => Ui.WaitClick(roll, t));
                 if (!committed) return DuelOutcome.Withdrawn;
             }
             else
             {
-                f.Status.text = $"{UiText.SideNom(ctx.Attacker)} атакуют…";
+                f.Status.text = L.T("instant.rolling", UiText.SideNom(ctx.Attacker));
                 DuelUi.Committed(f);
                 await Ui.Delay(0.4f * ctx.Speed, ct);
             }
@@ -83,7 +83,7 @@ namespace PawnStorm.Game
                 {
                     best.SetTone(DieView.Tone.Tie);
                     rightDie.SetTone(DieView.Tone.Tie);
-                    f.Status.text = $"🎲 {attackRoll} = {defenseRoll} — король не погибает, перебрасываем!";
+                    f.Status.text = L.T("instant.king_reroll", attackRoll, defenseRoll);
                     await Ui.Delay(1.2f * ctx.Speed, ct);
                     leftDie.SetTone(DieView.Tone.Attack);
                     leftDie2.SetTone(DieView.Tone.Attack);
@@ -96,7 +96,7 @@ namespace PawnStorm.Game
                 best.SetTone(v == DuelVerdict.Success ? DieView.Tone.Winner : v == DuelVerdict.Draw ? DieView.Tone.Tie : DieView.Tone.Loser);
                 rightDie.SetTone(v == DuelVerdict.Fail ? DieView.Tone.Winner : v == DuelVerdict.Draw ? DieView.Tone.Tie : DieView.Tone.Loser);
                 await Ui.Delay(0.5f * ctx.Speed, ct);
-                return await DuelUi.Finish(ctx, f, v, $"🎲 {first} и {second} → {attackRoll} vs {defenseRoll}");
+                return await DuelUi.Finish(ctx, f, v, L.T("instant.rolled", first, second, attackRoll, defenseRoll));
             }
         }
 

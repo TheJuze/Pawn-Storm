@@ -259,8 +259,8 @@ namespace PawnStorm.Core.Tests
             var wheel = new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.ForbidCheck, MiniGameId = WheelResolver.IdValue };
             Assert.IsFalse(NewMatch(TieOpensFile, dice).LegalMoves.Any(x => x.ToUci() == "e4e7"));
             Assert.IsTrue(NewMatch(TieOpensFile, wheel).LegalMoves.Any(x => x.ToUci() == "e4e7"));
-            StringAssert.Contains("ничьей", LegalityExplainer.WhyIllegal(Fen.Parse(TieOpensFile),
-                new Move(Squares.Parse("e4"), Squares.Parse("e7"), MoveFlags.Capture), dice));
+            StringAssert.Contains("tie_destroyed", MsgTestUtil.Flat(LegalityExplainer.WhyIllegal(Fen.Parse(TieOpensFile),
+                new Move(Squares.Parse("e4"), Squares.Parse("e7"), MoveFlags.Capture), dice)));
         }
     }
 }

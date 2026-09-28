@@ -27,7 +27,8 @@ namespace PawnStorm.Core
     public interface IDuelResolver
     {
         string Id { get; }
-        string DisplayName { get; }
+        /// <summary>Translation key of this mini-game's display name, e.g. "minigame.instant".</summary>
+        string NameKey { get; }
         /// <summary>Exact odds of this mini-game for a duel; the UI shows exactly these.</summary>
         DuelOdds Odds(DuelBreakdown b);
     }
@@ -42,7 +43,7 @@ namespace PawnStorm.Core
     {
         public const string IdValue = "instant";
         public string Id => IdValue;
-        public string DisplayName => "Мгновенно";
+        public string NameKey => "minigame.instant";
 
         public DuelOdds Odds(DuelBreakdown b)
         {

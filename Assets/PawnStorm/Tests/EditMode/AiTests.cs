@@ -262,7 +262,7 @@ namespace PawnStorm.Core.Tests
 
             // AI is a queen up → declines with a notice.
             var winning = NewVsAi(Side.White, out _, fen: "3qk3/8/8/8/8/8/8/4K3 w - - 0 1");
-            string notice = null;
+            Msg notice = null;
             winning.Notice += n => notice = n;
             winning.Start();
             winning.OfferDraw(Side.White);

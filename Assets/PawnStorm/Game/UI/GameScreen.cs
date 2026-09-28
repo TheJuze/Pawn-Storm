@@ -102,15 +102,15 @@ namespace PawnStorm.Game
 
             VisualElement actions = Ui.El("actions-row", side);
             _takeback = Ui.Btn("↶", OnTakeback, "btn action", actions);
-            _takeback.tooltip = "Отменить ход";
+            _takeback.tooltip = L.T("action.takeback");
             _abort = Ui.Btn("✖", () => _s.Abort(), "btn action", actions);
-            _abort.tooltip = "Прервать партию";
+            _abort.tooltip = L.T("action.abort");
             _draw = Ui.Btn("½", () => _s.OfferDraw(ActorForOffers), "btn action", actions);
-            _draw.tooltip = "Предложить ничью";
+            _draw.tooltip = L.T("action.offer_draw");
             _resign = Ui.Btn("⚑", OnResign, "btn action", actions);
-            _resign.tooltip = "Сдаться";
+            _resign.tooltip = L.T("action.resign");
             Button menu = Ui.Btn("≡", OnMenu, "btn action", actions);
-            menu.tooltip = "Меню";
+            menu.tooltip = L.T("action.menu");
 
             _bottom = new PlayerPanel(_assets);
             side.Add(_bottom);
@@ -124,7 +124,7 @@ namespace PawnStorm.Game
             _infoTurn = Ui.Lbl("", "info-turn", info);
             _infoCheck = Ui.Lbl("", "info-check", info);
             _infoDuel = Ui.Lbl("", "info-duel", info);
-            _openDuel = Ui.Btn("⚔ Открыть дуэль", OpenShownDuel, "btn info-open-duel", info);
+            _openDuel = Ui.Btn(L.T("action.open_duel"), OpenShownDuel, "btn info-open-duel", info);
             _infoHover = Ui.Lbl("", "info-hover", info);
 
             VisualElement overlay = Ui.El("overlay", Root);
@@ -151,13 +151,15 @@ namespace PawnStorm.Game
             var random = new SeededRandom((ulong)DateTime.Now.Ticks);
             var time = new StopwatchTimeSource();
             if (c.Mode == GameMode.VsAI)
-                return new VsAISession(c.Rules, c.TimeControl, time, random, host, c.HumanSide, c.AiLevel, resolvers, start: Start(c));
-            return new LocalHotSeatSession(c.Rules, c.TimeControl, time, random, host, resolvers, start: Start(c));
+                return new VsAISession(c.Rules, c.TimeControl, time, random, host, c.HumanSide, c.AiLevel, resolvers,
+                    humanName: L.T("player.you"), aiName: L.T("player.ai_level", c.AiLevel), start: Start(c));
+            return new LocalHotSeatSession(c.Rules, c.TimeControl, time, random, host, resolvers,
+                whiteName: L.T("side.white"), blackName: L.T("side.black"), start: Start(c));
         }
 
         static Position Start(GameConfig c) => string.IsNullOrEmpty(c.StartFen) ? null : Fen.Parse(c.StartFen);
 
-        void OnNotice(string message) => _dialogs.Toast(message);
+        void OnNotice(Msg message) => _dialogs.Toast(L.T(message));
 
         // ---- who acts from this device ----
 
@@ -259,9 +261,10 @@ namespace PawnStorm.Game
         string MaterialHint()
         {
             RuleSet r = _s.Rules;
-            return "Перевес материала: сумма сил своих фигур на доске минус сумма сил фигур соперника\n"
-                + $"(пешка {r.PawnPower:0.#}, конь {r.KnightPower:0.#}, слон {r.BishopPower:0.#}, ладья {r.RookPower:0.#}, ферзь {r.QueenPower:0.#}; король не считается)";
+            return L.T("hint.material", F(r.PawnPower), F(r.KnightPower), F(r.BishopPower), F(r.RookPower), F(r.QueenPower));
         }
+
+        static string F(float v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 
         void UpdateClocks()
         {
@@ -289,21 +292,21 @@ namespace PawnStorm.Game
             Side stm = SideToMove;
             string turn;
             if (_s.Phase == SessionPhase.GameOver) turn = UiText.ResultLine(st);
-            else if (SingleHuman is Side h) turn = $"Вы играете {UiText.SideIns(h)} · " + (stm == h ? "Ваш ход!" : "Ход соперника");
-            else turn = $"Ход {UiText.SideGen(stm)}";
-            if (_s.Phase == SessionPhase.Dueling) turn += " · дуэль…";
-            else if (_s.Phase == SessionPhase.AwaitingPromotion) turn += " · выбор фигуры для превращения…";
-            else if (_s.Match.IsRetry && _s.Phase != SessionPhase.GameOver) turn += " · взятие провалено, ходите ещё раз";
-            if (!live) turn = $"Просмотр истории (только чтение) · {turn}";
+            else if (SingleHuman is Side h) turn = L.T("status.you_play", UiText.SideIns(h), L.T(stm == h ? "status.your_move" : "status.opponent_move"));
+            else turn = L.T("status.side_to_move", UiText.SideGen(stm));
+            if (_s.Phase == SessionPhase.Dueling) turn += " · " + L.T("status.dueling");
+            else if (_s.Phase == SessionPhase.AwaitingPromotion) turn += " · " + L.T("status.choosing_promotion");
+            else if (_s.Match.IsRetry && _s.Phase != SessionPhase.GameOver) turn += " · " + L.T("status.retry");
+            if (!live) turn = L.T("status.history_view", turn);
             _infoTurn.text = turn;
             Position now = _s.Match.Position;
             Side other = stm.Opponent();
             _infoCheck.text = _s.Phase == SessionPhase.GameOver ? ""
-                : st.InCheck ? "Шах!"
-                : now.KingSquare(other) >= 0 && Attacks.InCheck(now, other) ? $"Шах королю {UiText.SideGen(other)}!" : "";
+                : st.InCheck ? L.T("status.check")
+                : now.KingSquare(other) >= 0 && Attacks.InCheck(now, other) ? L.T("status.check_to", UiText.SideGen(other)) : "";
             var duel = DuelForView();
             bool ownTurn = !live && duel.HasValue && duel.Value.turn == _view;
-            _infoDuel.text = duel.HasValue ? (ownTurn ? "Дуэль в этом ходе: " : "Последняя дуэль: ") + UiText.DuelSummary(duel.Value.ply) : "";
+            _infoDuel.text = duel.HasValue ? L.T(ownTurn ? "status.duel_this_turn" : "status.last_duel", UiText.DuelSummary(duel.Value.ply)) : "";
             _openDuel.style.display = duel.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
             _infoHover.text = HoverText(out _);
         }
@@ -373,7 +376,7 @@ namespace PawnStorm.Game
                 {
                     _picker = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
                     PieceType choice;
-                    try { choice = await _dialogs.PickPromotion(SideToMove, "Превращение пешки", _picker.Token); }
+                    try { choice = await _dialogs.PickPromotion(SideToMove, L.T("dialog.promotion.title"), _picker.Token); }
                     finally
                     {
                         bool cancelled = _picker.IsCancellationRequested;
@@ -388,11 +391,11 @@ namespace PawnStorm.Game
                 _selected = -1;
                 _hover = -1;
                 _dialogs.HideTooltip();
-                string mate = _s.Match.MateWarning(move);
+                Msg mate = _s.Match.MateWarning(move);
                 if (mate != null)
                 {
-                    bool sure = await _dialogs.Confirm("Рискованное взятие",
-                        $"{mate}\nПри провале вы получите мат. Вы уверены?", "Атаковать", "Отмена", _life.Token);
+                    bool sure = await _dialogs.Confirm(L.T("dialog.risky_capture.title"),
+                        L.T("dialog.risky_capture.text", L.T(mate)), L.T("action.attack"), L.T("action.cancel"), _life.Token);
                     if (!sure) return;
                 }
                 await _s.SubmitMove(move);
@@ -430,12 +433,15 @@ namespace PawnStorm.Game
             MoveGenerator.GeneratePseudoLegal(_s.Match.Position, pseudo);
             Move first = pseudo.FirstOrDefault(m => m.From == from);
             return first.From == from && first.To != first.From
-                ? $"{BreakdownView.BlockedIcon} Нет ходов: {WhyIllegal(first)}"
-                : $"{BreakdownView.BlockedIcon} Нет ходов: фигуре некуда пойти.";
+                ? $"{BreakdownView.BlockedIcon} {L.T("hint.no_moves_reason", WhyIllegal(first))}"
+                : $"{BreakdownView.BlockedIcon} {L.T("hint.no_moves_none")}";
         }
 
-        string WhyIllegal(Move m) =>
-            LegalityExplainer.WhyIllegal(_s.Match.Position, m, _s.Rules, _s.Match.ExcludedThisTurn) ?? "ход недоступен";
+        string WhyIllegal(Move m)
+        {
+            Msg reason = LegalityExplainer.WhyIllegal(_s.Match.Position, m, _s.Rules, _s.Match.ExcludedThisTurn);
+            return reason != null ? L.T(reason) : L.T("illegal.unavailable");
+        }
 
         /// <summary>
         /// Hovered enemy piece: the visual breakdown of the best legal capture (or the selected piece's),
@@ -461,19 +467,19 @@ namespace PawnStorm.Game
                 if (!blocked.IsCapture) return "";
                 string reason = WhyIllegal(blocked);
                 tooltip = BreakdownView.Blocked(reason);
-                return $"{BreakdownView.BlockedIcon} {PieceNames.Ru(pos[blocked.From].Type)} {Squares.Name(blocked.From)} × {Squares.Name(_hover)}: {reason}";
+                return $"{BreakdownView.BlockedIcon} {L.T("hint.blocked_capture", L.T(PieceNames.Name(pos[blocked.From].Type)), Squares.Name(blocked.From), Squares.Name(_hover), reason)}";
             }
             Move best = captures.OrderByDescending(m => _s.PreviewOdds(m).Success).First();
             DuelOdds odds = _s.PreviewOdds(best);
             Piece attacker = pos[best.From];
             DuelBreakdown b = _s.Match.Preview(best);
             tooltip = BreakdownView.Build(_assets, b, stm, odds, _s.Match.MateWarning(best));
-            string who = $"{PieceNames.Ru(attacker.Type)} {Squares.Name(best.From)}";
+            string who = $"{L.T(PieceNames.Name(attacker.Type))} {Squares.Name(best.From)}";
             return b.IsAutoSuccess
-                ? $"{who} берёт без дуэли (шах снимается)"
-                : $"Атака {BreakdownView.Pct(odds.Success)}"
-                  + (odds.Draw > 0.0005f ? $" · ничья {BreakdownView.Pct(odds.Draw)}" : "")
-                  + $" · защита {BreakdownView.Pct(odds.Fail)} ({who})";
+                ? L.T("hint.auto_success_takes", who)
+                : $"{L.T("duel.odds.attack")} {BreakdownView.Pct(odds.Success)}"
+                  + (odds.Draw > 0.0005f ? $" · {L.T("duel.odds.tie")} {BreakdownView.Pct(odds.Draw)}" : "")
+                  + $" · {L.T("duel.odds.defense")} {BreakdownView.Pct(odds.Fail)} ({who})";
         }
 
         void OnTurnHovered(int index, Vector2 pos)
@@ -554,16 +560,16 @@ namespace PawnStorm.Game
         async void OnResign()
         {
             Side side = ActorForOffers;
-            bool yes = await _dialogs.Confirm("Сдаться?", $"{UiText.SideNom(side)} признают поражение.", "Сдаться", "Отмена", _life.Token);
+            bool yes = await _dialogs.Confirm(L.T("dialog.resign.title"), L.T("dialog.resign.text", UiText.SideNom(side)), L.T("action.resign"), L.T("action.cancel"), _life.Token);
             if (yes) _s.Resign(side);
         }
 
         async void OnMenu()
         {
-            string sound = _app.Sfx.Enabled ? "Звук: вкл" : "Звук: выкл";
-            string coords = _board.ShowCoordinates ? "Координаты: вкл" : "Координаты: выкл";
-            int pick = await _dialogs.Choice("Меню", null, _life.Token,
-                "Перевернуть доску", sound, coords, "Экспорт PGN", "Выход в меню", "Закрыть");
+            string sound = L.T(_app.Sfx.Enabled ? "menu.sound_on" : "menu.sound_off");
+            string coords = L.T(_board.ShowCoordinates ? "menu.coords_on" : "menu.coords_off");
+            int pick = await _dialogs.Choice(L.T("menu.title"), null, _life.Token,
+                L.T("menu.flip_board"), sound, coords, L.T("menu.export_pgn"), L.T("menu.exit_to_menu"), L.T("action.close"));
             switch (pick)
             {
                 case 0: _flipped = !_flipped; Refresh(); break;
@@ -589,12 +595,12 @@ namespace PawnStorm.Game
                 string path = Path.Combine(dir, $"pawnstorm_{DateTime.Now:yyyyMMdd_HHmmss}.pgn");
                 File.WriteAllText(path, pgn);
                 GUIUtility.systemCopyBuffer = pgn;
-                _dialogs.Toast($"PGN сохранён и скопирован в буфер:\n{path}", 5f);
+                _dialogs.Toast(L.T("toast.pgn_saved", path), 5f);
             }
             catch (Exception e)
             {
                 Debug.LogException(e);
-                _dialogs.Toast("Не удалось сохранить PGN: " + e.Message, 5f);
+                _dialogs.Toast(L.T("toast.pgn_save_failed", e.Message), 5f);
             }
         }
 
@@ -616,8 +622,8 @@ namespace PawnStorm.Game
             _drawDialog = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
             try
             {
-                bool yes = await _dialogs.Confirm("Предложение ничьей",
-                    $"{UiText.SideNom(to.Opponent())} предлагают ничью. {UiText.SideNom(to)}, принимаете?", "Принять", "Отклонить", _drawDialog.Token);
+                bool yes = await _dialogs.Confirm(L.T("dialog.draw_offer.title"),
+                    L.T("dialog.draw_offer.text", UiText.SideNom(to.Opponent()), UiText.SideNom(to)), L.T("action.accept"), L.T("action.decline"), _drawDialog.Token);
                 if (!_drawDialog.IsCancellationRequested && _s.PendingDrawOfferTo == to) _s.RespondDraw(yes);
             }
             finally { _drawDialog.Dispose(); _drawDialog = null; }
@@ -628,8 +634,8 @@ namespace PawnStorm.Game
             _takebackDialog = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
             try
             {
-                bool yes = await _dialogs.Confirm("Отмена хода",
-                    $"{UiText.SideNom(to.Opponent())} просят отменить ход. {UiText.SideNom(to)}, согласны?", "Принять", "Отклонить", _takebackDialog.Token);
+                bool yes = await _dialogs.Confirm(L.T("dialog.takeback_request.title"),
+                    L.T("dialog.takeback_request.text", UiText.SideNom(to.Opponent()), UiText.SideNom(to)), L.T("action.accept"), L.T("action.decline"), _takebackDialog.Token);
                 if (!_takebackDialog.IsCancellationRequested && _s.PendingTakebackTo == to) _s.RespondTakeback(yes);
             }
             finally { _takebackDialog.Dispose(); _takebackDialog = null; }
@@ -641,7 +647,7 @@ namespace PawnStorm.Game
             catch (OperationCanceledException) { return; }
             GameStatus st = _s.Match.Status;
             int pick = await _dialogs.Choice(UiText.Result(st), UiText.Reason(st.Reason), _life.Token,
-                "Реванш", "Анализ", "Экспорт PGN", "В меню");
+                L.T("action.rematch"), L.T("action.analysis"), L.T("menu.export_pgn"), L.T("menu.exit_to_menu"));
             switch (pick)
             {
                 case 0:

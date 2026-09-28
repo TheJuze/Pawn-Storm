@@ -22,28 +22,28 @@ namespace PawnStorm.Game
             Root = Ui.El("menu-screen");
             VisualElement card = Ui.El("menu-card", Root);
             Ui.Lbl("Pawn Storm", "menu-title", card);
-            Ui.Lbl("шахматы, где каждое взятие — дуэль", "menu-subtitle", card);
+            Ui.Lbl(L.T("menu.subtitle"), "menu-subtitle", card);
 
-            Ui.Lbl("Контроль времени", "menu-section", card);
+            Ui.Lbl(L.T("menu.time_control"), "menu-section", card);
             _chips = Ui.El("chips", card);
             for (int i = 0; i < TimeControl.Presets.Length; i++)
             {
                 int index = i;
                 TimeControl tc = TimeControl.Presets[i];
-                Ui.Btn(tc.IsUnlimited ? "Без часов" : tc.Name, () => Select(index), "chip", _chips);
+                Ui.Btn(tc.IsUnlimited ? L.T("menu.no_clock") : tc.Name, () => Select(index), "chip", _chips);
             }
-            Ui.Btn("Своё", () => Select(Custom), "chip", _chips);
+            Ui.Btn(L.T("menu.custom_time"), () => Select(Custom), "chip", _chips);
 
             VisualElement custom = Ui.El("custom-tc", card);
-            _customMinutes = new IntegerField("Минуты") { value = app.Settings.customMinutes };
-            _customIncrement = new IntegerField("Добавка, с") { value = app.Settings.customIncrement };
+            _customMinutes = new IntegerField(L.T("menu.minutes")) { value = app.Settings.customMinutes };
+            _customIncrement = new IntegerField(L.T("menu.increment")) { value = app.Settings.customIncrement };
             custom.Add(_customMinutes);
             custom.Add(_customIncrement);
 
-            Ui.Lbl("Против ИИ: ваш цвет и уровень", "menu-section", card);
+            Ui.Lbl(L.T("menu.vs_ai_section"), "menu-section", card);
             VisualElement aiRow = Ui.El("chips", card);
             _colorChips = Ui.El("chips", aiRow);
-            string[] colors = { "Белые", "Чёрные", "Случайно" };
+            string[] colors = { L.T("side.white"), L.T("side.black"), L.T("menu.random_color") };
             for (int i = 0; i < colors.Length; i++)
             {
                 int index = i;
@@ -53,15 +53,15 @@ namespace PawnStorm.Game
             for (int level = 1; level <= 3; level++)
             {
                 int l = level;
-                Ui.Btn($"Уровень {l}", () => { _app.Settings.aiLevel = l; Mark(_levelChips, l - 1); }, "chip", _levelChips);
+                Ui.Btn(L.T("menu.level", l), () => { _app.Settings.aiLevel = l; Mark(_levelChips, l - 1); }, "chip", _levelChips);
             }
             Mark(_colorChips, Mathf.Clamp(app.Settings.aiColor, 0, 2));
             Mark(_levelChips, Mathf.Clamp(app.Settings.aiLevel, 1, 3) - 1);
 
-            Ui.Btn("Играть против ИИ", StartVsAi, "btn primary menu-btn", card);
-            Ui.Btn("Вдвоём на одном устройстве", StartHotSeat, "btn primary menu-btn", card);
-            Ui.Btn("Настройки", _app.ShowSettings, "btn menu-btn", card);
-            Ui.Btn("Выход", Application.Quit, "btn menu-btn", card);
+            Ui.Btn(L.T("menu.play_vs_ai"), StartVsAi, "btn primary menu-btn", card);
+            Ui.Btn(L.T("menu.play_hotseat"), StartHotSeat, "btn primary menu-btn", card);
+            Ui.Btn(L.T("menu.settings"), _app.ShowSettings, "btn menu-btn", card);
+            Ui.Btn(L.T("menu.quit"), Application.Quit, "btn menu-btn", card);
 
             int saved = app.Settings.timeControlIndex;
             Select(saved >= 0 && saved < TimeControl.Presets.Length ? saved : Custom);

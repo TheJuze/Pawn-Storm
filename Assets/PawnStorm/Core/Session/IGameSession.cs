@@ -86,7 +86,7 @@ namespace PawnStorm.Core
         event Action Changed;
 
         /// <summary>One-off messages for the player, e.g. "ИИ отклонил ничью".</summary>
-        event Action<string> Notice;
+        event Action<Msg> Notice;
 
         /// <summary>Call once after the UI has subscribed: lets an AI that plays white make its first move.</summary>
         void Start();

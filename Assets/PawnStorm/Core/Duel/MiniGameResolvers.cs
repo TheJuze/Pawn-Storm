@@ -15,7 +15,7 @@ namespace PawnStorm.Core
         public const int MaxCells = 20;
 
         public string Id => IdValue;
-        public string DisplayName => "Прятки";
+        public string NameKey => "minigame.hideseek";
 
         public DuelOdds Odds(DuelBreakdown b) => b.IsAutoSuccess ? DuelOdds.Certain : DuelOdds.Binary(EffectiveChance(b.Chance));
 
@@ -74,7 +74,7 @@ namespace PawnStorm.Core
     {
         public const string IdValue = "wheel";
         public string Id => IdValue;
-        public string DisplayName => "Колесо";
+        public string NameKey => "minigame.wheel";
         public DuelOdds Odds(DuelBreakdown b) => b.IsAutoSuccess ? DuelOdds.Certain : DuelOdds.Binary(EffectiveChance(b.Chance));
         public float EffectiveChance(float attackerChance) => attackerChance;
 
@@ -95,7 +95,7 @@ namespace PawnStorm.Core
         public const int DeckSize = 20;
 
         public string Id => IdValue;
-        public string DisplayName => "Карты";
+        public string NameKey => "minigame.cards";
         public DuelOdds Odds(DuelBreakdown b) => b.IsAutoSuccess ? DuelOdds.Certain : DuelOdds.Binary(EffectiveChance(b.Chance));
         public float EffectiveChance(float attackerChance) => Swords(attackerChance) / (float)DeckSize;
 

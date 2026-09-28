@@ -3,7 +3,9 @@
     "rootNamespace": "PawnStorm.Game",
     "references": [
         "PawnStorm.Core",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Unity.Localization",
+        "Unity.ResourceManager"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

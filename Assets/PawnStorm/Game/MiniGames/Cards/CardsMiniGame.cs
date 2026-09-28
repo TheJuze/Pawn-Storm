@@ -21,8 +21,8 @@ namespace PawnStorm.Game
             var ct = ctx.Cancellation;
             int swords = CardsResolver.Swords(ctx.Breakdown.Chance);
             string attacker = UiText.SideNom(ctx.Attacker);
-            DuelUi.Frame f = DuelUi.Build(ctx, "Карты",
-                $"В колоде {swords} {Sword} мечей и {CardsResolver.DeckSize - swords} {Shield} щитов. {attacker} тянут одну карту: меч — атака удалась.");
+            DuelUi.Frame f = DuelUi.Build(ctx, L.T(SharedResolver.NameKey),
+                L.T("cards.rules", swords, Sword, CardsResolver.DeckSize - swords, Shield, attacker));
 
             bool[] deck = CardsResolver.Shuffle(swords, ctx.Random);
             VisualElement grid = Ui.El("cards-grid", f.Body);
@@ -37,7 +37,7 @@ namespace PawnStorm.Game
             if (ctx.AttackerIsHuman)
             {
                 ctx.Request.SetActor(ctx.Attacker);
-                f.Status.text = $"{attacker}: выберите карту";
+                f.Status.text = L.T("cards.pick_prompt", attacker);
                 foreach (var c in cards) c.AddToClassList("pickable");
                 var (committed, chosen) = await DuelUi.CommitOrWithdrawPick(ctx, f, t => DuelUi.WaitPick(cards, t));
                 if (!committed) return DuelOutcome.Withdrawn;
@@ -47,7 +47,7 @@ namespace PawnStorm.Game
             else
             {
                 DuelUi.Committed(f);
-                f.Status.text = $"{attacker} тянут карту…";
+                f.Status.text = L.T("cards.drawing", attacker);
                 await Ui.Delay(0.6f * ctx.Speed, ct);
                 pick = ctx.Random.NextInt(CardsResolver.DeckSize);
             }
@@ -63,7 +63,7 @@ namespace PawnStorm.Game
                     cards[i].AddToClassList("dim");
                 }
             DuelVerdict cardVerdict = CardsResolver.Resolve(deck, pick);
-            return await DuelUi.Finish(ctx, f, cardVerdict, $"Вытянута карта №{pick + 1}: {(deck[pick] ? "меч" : "щит")}");
+            return await DuelUi.Finish(ctx, f, cardVerdict, L.T("cards.drawn", pick + 1, L.T(deck[pick] ? "cards.sword" : "cards.shield")));
         }
 
         static void Reveal(VisualElement card, bool sword)

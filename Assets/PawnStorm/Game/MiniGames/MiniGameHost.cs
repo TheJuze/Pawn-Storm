@@ -61,6 +61,6 @@ namespace PawnStorm.Game
         }
 
         public Task<PieceType> ChooseDefenderPromotionAsync(Side owner, int square, CancellationToken ct) =>
-            _dialogs.PickPromotion(owner, $"{UiText.SideNom(owner)}: пешка на {Squares.Name(square)} превращается в…", ct);
+            _dialogs.PickPromotion(owner, L.T("dialog.defender_promotion.title", UiText.SideNom(owner), Squares.Name(square)), ct);
     }
 }

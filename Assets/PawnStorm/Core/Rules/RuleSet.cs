@@ -122,14 +122,18 @@ namespace PawnStorm.Core
         public bool CanWound(Piece p) => p.Type != PieceType.King && Power(p) - 1f >= 1f;
     }
 
+    /// <summary>Stable preset ids (never persisted, never shown as-is — the UI shows <see cref="NameKey"/>).</summary>
     public static class RulePresets
     {
-        public const string PawnStormName = "Pawn Storm";
-        public const string ClassicPlusName = "Классика+";
-        public const string HardName = "Жёсткий";
-        public const string ChaosName = "Хаос";
+        public const string PawnStormName = "pawnstorm";
+        public const string ClassicPlusName = "classic_plus";
+        public const string HardName = "hard";
+        public const string ChaosName = "chaos";
 
         public static readonly string[] Names = { PawnStormName, ClassicPlusName, HardName, ChaosName };
+
+        /// <summary>Translation key for a preset id, e.g. "preset.classic_plus".</summary>
+        public static string NameKey(string id) => "preset." + id;
 
         public static RuleSet PawnStorm() => new RuleSet();
 

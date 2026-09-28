@@ -22,8 +22,8 @@ namespace PawnStorm.Game
             var ct = ctx.Cancellation;
             float p = ctx.Chance;
             string attacker = UiText.SideNom(ctx.Attacker);
-            DuelUi.Frame f = DuelUi.Build(ctx, "Колесо",
-                $"Зелёный сектор — атака ({DuelUi.Pct(p)}), красный — защита ({DuelUi.Pct(1f - p)}).");
+            DuelUi.Frame f = DuelUi.Build(ctx, L.T(SharedResolver.NameKey),
+                L.T("wheel.rules", DuelUi.Pct(p), DuelUi.Pct(1f - p)));
 
             VisualElement holder = Ui.El("wheel-holder", f.Body);
             Ui.Lbl("▼", "wheel-pointer", holder);
@@ -33,15 +33,15 @@ namespace PawnStorm.Game
             if (ctx.AttackerIsHuman)
             {
                 ctx.Request.SetActor(ctx.Attacker);
-                f.Status.text = $"{attacker}: крутите колесо!";
-                Button spin = Ui.Btn("Крутить", null, "btn primary duel-roll", f.Panel);
+                f.Status.text = L.T("wheel.spin_prompt", attacker);
+                Button spin = Ui.Btn(L.T("wheel.spin"), null, "btn primary duel-roll", f.Panel);
                 if (!await DuelUi.CommitOrWithdraw(ctx, f, t => Ui.WaitClick(spin, t))) return DuelOutcome.Withdrawn;
                 spin.SetEnabled(false);
             }
             else
             {
                 DuelUi.Committed(f);
-                f.Status.text = $"{attacker} крутят колесо…";
+                f.Status.text = L.T("wheel.spinning", attacker);
                 await Ui.Delay(0.4f * ctx.Speed, ct);
             }
             ctx.Request.SetActor(null);
@@ -63,7 +63,7 @@ namespace PawnStorm.Game
             wheel.style.rotate = new Rotate(new Angle(target, AngleUnit.Degree));
 
             DuelVerdict wheelVerdict = WheelResolver.Resolve(u, p);
-            return await DuelUi.Finish(ctx, f, wheelVerdict, $"Стрелка остановилась на {Mathf.RoundToInt(u * 100f)}% (сектор атаки 0–{Mathf.RoundToInt(p * 100f)}%)");
+            return await DuelUi.Finish(ctx, f, wheelVerdict, L.T("wheel.stopped", Mathf.RoundToInt(u * 100f), Mathf.RoundToInt(p * 100f)));
         }
 
         static void Draw(MeshGenerationContext mgc, Rect rect, float p)

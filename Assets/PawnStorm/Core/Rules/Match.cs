@@ -78,7 +78,7 @@ namespace PawnStorm.Core
         /// <summary>
         /// Under RiskyCapturePolicy.WarnMate: text for the "you would be mated if this fails" warning, else null.
         /// </summary>
-        public string MateWarning(Move m) =>
+        public Msg MateWarning(Move m) =>
             Rules.RiskyCapturePolicy == RiskyCapturePolicy.WarnMate && IsLegal(m)
                 ? LegalityExplainer.MateWarning(_pos, m, Rules, _excluded)
                 : null;

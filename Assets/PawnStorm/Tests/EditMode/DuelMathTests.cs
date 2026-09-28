@@ -76,7 +76,7 @@ namespace PawnStorm.Core.Tests
             var b = DuelMath.FromValues(1, 9, 2, 1, Defaults);
             b.AttackerType = PieceType.Pawn;
             b.DefenderType = PieceType.Queen;
-            Assert.AreEqual("Пешка 1 + дерзость 4 → 5  |  Ферзь 9 + защита 2 − давление 1 → 10  |  Шанс атаки: 35%", b.ToString());
+            Assert.AreEqual("Pawn 1 + underdog 4 → 5  |  Queen 9 + support 2 − pressure 1 → 10  |  attack 35%", b.ToString());
         }
 
         [Test]
@@ -218,7 +218,7 @@ namespace PawnStorm.Core.Tests
             var b = DuelMath.FromValues(9, 1, 0, 0, new RuleSet());
             b.AttackerType = PieceType.Queen;
             b.DefenderType = PieceType.Pawn;
-            Assert.AreEqual("Ферзь 9 → 9  |  Пешка 1 + стойкость 4 → 5  |  Шанс атаки: 62%", b.ToString()); // 62.5 rounds half to even
+            Assert.AreEqual("Queen 9 → 9  |  Pawn 1 + resilience 4 → 5  |  attack 62%", b.ToString()); // 62.5 rounds half to even
         }
 
         [Test]

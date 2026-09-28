@@ -14,8 +14,8 @@ namespace PawnStorm.Game
             TurnResult t = ply.Turn;
             DuelTrace trace = ply.Trace;
             var panel = Ui.El("duel-panel");
-            string game = trace?.ResolverName ?? "дуэль";
-            Ui.Lbl($"Дуэль · {game} · ход {moveNumber}", "duel-title", panel);
+            string game = trace?.ResolverNameKey != null ? L.T(trace.ResolverNameKey) : L.T("duel.generic");
+            Ui.Lbl(L.T("duel.replay_title", game, moveNumber), "duel-title", panel);
             Ui.Lbl(ply.Notation, "duel-replay-move", panel);
             panel.Add(BreakdownView.Build(assets, t.Duel, t.MoverSide, ply.Odds));
 
@@ -37,7 +37,7 @@ namespace PawnStorm.Game
             }
 
             if (!string.IsNullOrEmpty(trace?.Detail)) Ui.Lbl(trace.Detail, "duel-replay-detail", panel);
-            if (trace != null && trace.Replayed) Ui.Lbl("Повтор записанного результата: ход переигран после отмены", "dice-note", panel);
+            if (trace != null && trace.Replayed) Ui.Lbl(L.T("duel.replay_note"), "dice-note", panel);
 
             string cls = t.Verdict == DuelVerdict.Success ? "win" : t.Verdict == DuelVerdict.Draw ? "tie" : "lose";
             Ui.Lbl(UiText.DuelSummary(ply), "duel-status " + cls, panel);

@@ -3,7 +3,9 @@
     "rootNamespace": "PawnStorm.EditorTools",
     "references": [
         "PawnStorm.Core",
-        "PawnStorm.Game"
+        "PawnStorm.Game",
+        "Unity.Localization",
+        "Unity.Localization.Editor"
     ],
     "includePlatforms": [
         "Editor"

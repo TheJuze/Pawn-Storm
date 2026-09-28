@@ -19,6 +19,8 @@ namespace PawnStorm.Game
         public int aiLevel = 2;
         /// <summary>0 = white, 1 = black, 2 = random.</summary>
         public int aiColor = 0;
+        /// <summary>Locale identifier code ("ru", "en"); empty = detect from Application.systemLanguage.</summary>
+        public string language = "";
     }
 
     public static class SettingsStore

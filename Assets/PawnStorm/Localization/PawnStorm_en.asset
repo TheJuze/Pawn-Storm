@@ -1,0 +1,1051 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: PawnStorm_en
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: en
+  m_SharedData: {fileID: 11400000, guid: 8651bad32d3d6204d986ee38335858f2, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 812638208
+    m_Localized: Abort game
+    m_Metadata:
+      m_Items: []
+  - m_Id: 841998336
+    m_Localized: Accept
+    m_Metadata:
+      m_Items: []
+  - m_Id: 841998337
+    m_Localized: Analysis
+    m_Metadata:
+      m_Items: []
+  - m_Id: 841998338
+    m_Localized: Attack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192640
+    m_Localized: Cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192641
+    m_Localized: Close
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192642
+    m_Localized: Close (Esc)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192643
+    m_Localized: Decline
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192644
+    m_Localized: Done
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192645
+    m_Localized: Menu
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192646
+    m_Localized: Offer a draw
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192647
+    m_Localized: "\u2694 Open duel"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192648
+    m_Localized: Rematch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192649
+    m_Localized: Resign
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192650
+    m_Localized: Takeback
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192651
+    m_Localized: "{0} draw a card\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192652
+    m_Localized: 'Card #{0} drawn: {1}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192653
+    m_Localized: '{0}: pick a card'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192654
+    m_Localized: 'The deck has {0} {1} swords and {2} {3} shields. {4} draw one card: a sword means the attack succeeds.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192655
+    m_Localized: sword
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192656
+    m_Localized: shield
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192657
+    m_Localized: "{0}: the pawn on {1} promotes to\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192658
+    m_Localized: '{0} offer a draw. {1}, do you accept?'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192659
+    m_Localized: Draw offer
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192660
+    m_Localized: Pawn promotion
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192661
+    m_Localized: '{0} resign.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192662
+    m_Localized: Resign?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192663
+    m_Localized: '{0}
+
+      If it fails, you will be checkmated. Are you sure?'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192664
+    m_Localized: Risky capture
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192665
+    m_Localized: '{0} ask to take back their move. {1}, do you agree?'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192666
+    m_Localized: Takeback request
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192667
+    m_Localized: "\u2713 takes without a duel \u2014 the check is lifted"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192668
+    m_Localized: Cannot capture
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192669
+    m_Localized: resilience
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192670
+    m_Localized: duel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192671
+    m_Localized: attack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192672
+    m_Localized: defense
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192673
+    m_Localized: tie
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192674
+    m_Localized: I'm ready
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192675
+    m_Localized: '{0}: {1}.
+
+      {2}, don''t peek!'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192676
+    m_Localized: Pass the device
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192677
+    m_Localized: "pressure \xD7{0}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192678
+    m_Localized: 'Replaying the recorded result: the move was replayed after a takeback'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192679
+    m_Localized: "Duel \xB7 {0} \xB7 move {1}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192680
+    m_Localized: "Tie \u2014 both pieces died!"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192681
+    m_Localized: Attack repelled!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192682
+    m_Localized: Attack succeeded!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192683
+    m_Localized: "{0}: tie ({1}%) \u2014 both pieces died"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192684
+    m_Localized: "{0}: failed ({1}%) \u2014 {2}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192685
+    m_Localized: '{0}: success ({1}%)'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192686
+    m_Localized: "support \xD7{0}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192687
+    m_Localized: "Duel \xB7 {0}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192688
+    m_Localized: underdog
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192689
+    m_Localized: Withdraw attack (Esc)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192690
+    m_Localized: the attacker died
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192691
+    m_Localized: if the duel fails, {0} from {1} will die and expose your king to check.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192692
+    m_Localized: if the duel fails, {0} from {1} will die, and your king will be checkmated.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192693
+    m_Localized: "the attacker is wounded (\u22121 power)"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192694
+    m_Localized: the attacker is wounded, but its power is already minimal
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192695
+    m_Localized: "tie \u2014 both pieces died"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192696
+    m_Localized: bounced, the move was spent
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192697
+    m_Localized: the attacker died, the pinned defender stayed in place
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192698
+    m_Localized: failed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192699
+    m_Localized: If the duel fails, your king will be in check.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192700
+    m_Localized: If the duel fails, your king will be checkmated.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192701
+    m_Localized: the king bounced
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192702
+    m_Localized: the attacker died, the defender took {0}
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192703
+    m_Localized: '{0} from {1} will take {2} and check your king.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192704
+    m_Localized: '{0} from {1} will take {2} and checkmate your king.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192705
+    m_Localized: 'the attacker died, the defender took {0} and promoted to: {1}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192706
+    m_Localized: '{0} from {1} will take {2}, promote to {3} and check your king.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192707
+    m_Localized: '{0} from {1} will take {2}, promote to {3} and checkmate your king.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192708
+    m_Localized: if the duel ties, {0} from {1} will die along with its opponent and expose your king to check.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192709
+    m_Localized: if the duel ties, {0} from {1} will die along with its opponent, and your king will be checkmated.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192710
+    m_Localized: '{0}: attack?'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192711
+    m_Localized: "{0} are choosing\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192712
+    m_Localized: Hiding spots placed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192713
+    m_Localized: '{0}: open one cell'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192714
+    m_Localized: open one cell
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192715
+    m_Localized: pick {0} hiding spots
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192716
+    m_Localized: '{0}: pick hiding spots ({1}/{2})'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192717
+    m_Localized: 'Cell {0} of {1} opened: {2}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192718
+    m_Localized: the defender was there
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192719
+    m_Localized: empty
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192720
+    m_Localized: '{0} hide in {1} of {2} cells. {3} open one: hitting a hiding spot repels the attack.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192721
+    m_Localized: '{0} takes without a duel (the check is lifted)'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192722
+    m_Localized: "{0} {1} \xD7 {2}: {3}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192723
+    m_Localized: 'Material advantage: the sum of your pieces'' power on the board minus your opponent''s
+
+      (pawn {0}, knight {1}, bishop {2}, rook {3}, queen {4}; the king does not count)'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192724
+    m_Localized: 'No moves: the piece has nowhere to go.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192725
+    m_Localized: 'No moves: {0}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192726
+    m_Localized: Your king is in check, and this move does not escape it.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192727
+    m_Localized: "This capture already failed this turn \u2014 it cannot be repeated."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192728
+    m_Localized: The king cannot move into check.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192729
+    m_Localized: 'The king cannot capture a defended piece: {0} on {1} is defended.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192730
+    m_Localized: '{0} on {1} is pinned: this move would expose your king to check.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192731
+    m_Localized: "{0} Risky captures are forbidden (Settings \u2192 \"Risky capture\")."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192732
+    m_Localized: This move is unavailable.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192733
+    m_Localized: "attack 2\xD7d{0} (best) \xB7 {1}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192734
+    m_Localized: "defense d{0} \xB7 {1}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192735
+    m_Localized: attack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192736
+    m_Localized: 'The {0} die is boosted: the weaker side''s chance is at least {1}%'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192737
+    m_Localized: defense
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192738
+    m_Localized: "\U0001F3B2 {0} = {1} \u2014 the king cannot die, rerolling!"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192739
+    m_Localized: Roll the dice
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192740
+    m_Localized: "{0} attack \u2014 roll!"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192741
+    m_Localized: "\U0001F3B2 {0} and {1} \u2192 {2} vs {3}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192742
+    m_Localized: "{0} attack\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192743
+    m_Localized: "tie: both die \xB7 {0}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192744
+    m_Localized: "tie \u2192 reroll"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192745
+    m_Localized: 'Coordinates: off'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192746
+    m_Localized: 'Coordinates: on'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192747
+    m_Localized: Custom
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192748
+    m_Localized: Exit to menu
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192749
+    m_Localized: Export PGN
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192750
+    m_Localized: Flip board
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192751
+    m_Localized: Increment, s
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192752
+    m_Localized: Level {0}
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192753
+    m_Localized: Minutes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192754
+    m_Localized: No clock
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192755
+    m_Localized: Two players, one device
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192756
+    m_Localized: Play vs AI
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192757
+    m_Localized: Quit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192758
+    m_Localized: Random
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192759
+    m_Localized: Settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192760
+    m_Localized: 'Sound: off'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192761
+    m_Localized: 'Sound: on'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192762
+    m_Localized: chess where every capture is a duel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192763
+    m_Localized: Time control
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192764
+    m_Localized: Menu
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192765
+    m_Localized: 'Vs AI: your colour and level'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192766
+    m_Localized: Cards
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192767
+    m_Localized: Hide-and-seek
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192768
+    m_Localized: Instant
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192769
+    m_Localized: Wheel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192770
+    m_Localized: The AI declined your draw offer
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192771
+    m_Localized: Bishop
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192772
+    m_Localized: bishop
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192773
+    m_Localized: bishop
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192774
+    m_Localized: King
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192775
+    m_Localized: king
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192776
+    m_Localized: king
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192777
+    m_Localized: Knight
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192778
+    m_Localized: knight
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192779
+    m_Localized: knight
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192780
+    m_Localized: Pawn
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192781
+    m_Localized: pawn
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192782
+    m_Localized: pawn
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192783
+    m_Localized: Queen
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192784
+    m_Localized: queen
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192785
+    m_Localized: queen
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192786
+    m_Localized: Rook
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192787
+    m_Localized: rook
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192788
+    m_Localized: rook
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192789
+    m_Localized: "AI \xB7 level {0}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192790
+    m_Localized: You
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192791
+    m_Localized: Chaos
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192792
+    m_Localized: Classic+
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192793
+    m_Localized: Hard
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192794
+    m_Localized: Pawn Storm
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192795
+    m_Localized: before the first moves
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192796
+    m_Localized: checkmate
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192797
+    m_Localized: by agreement
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192798
+    m_Localized: the 50-move rule
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192799
+    m_Localized: insufficient material
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192800
+    m_Localized: resignation
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192801
+    m_Localized: stalemate
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192802
+    m_Localized: threefold repetition
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192803
+    m_Localized: time out
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192804
+    m_Localized: time out, but the opponent has only a king
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192805
+    m_Localized: Game aborted
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192806
+    m_Localized: Black wins
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192807
+    m_Localized: Draw
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192808
+    m_Localized: White wins
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192809
+    m_Localized: Cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192810
+    m_Localized: Capturing the checking piece
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192811
+    m_Localized: No duel (auto-success)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192812
+    m_Localized: Duel; move again on failure
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192813
+    m_Localized: Chosen mini-game
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192814
+    m_Localized: Clock during a duel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192815
+    m_Localized: Runs for whoever is choosing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192816
+    m_Localized: Paused
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192817
+    m_Localized: "Resilience (DefenderUnderdogK, 0\u20261)"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192818
+    m_Localized: If the attack fails
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192819
+    m_Localized: The attacker dies
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192820
+    m_Localized: Bounce
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192821
+    m_Localized: The winner takes the square
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192822
+    m_Localized: "The attacker is wounded (\u22121 power)"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192823
+    m_Localized: Fast animations
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192824
+    m_Localized: 'Hide-and-seek: a human''s hiding spots are placed automatically'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192825
+    m_Localized: Pinned pieces still support
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192826
+    m_Localized: 'Language:'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192827
+    m_Localized: Material counts wounds
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192828
+    m_Localized: "Minimum chance for either side (0\u20260.49)"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192829
+    m_Localized: Mini-game
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192830
+    m_Localized: Random for each duel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192831
+    m_Localized: Chosen
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192832
+    m_Localized: Bishop
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192833
+    m_Localized: King, when it attacks itself
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192834
+    m_Localized: Knight
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192835
+    m_Localized: Pawn
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192836
+    m_Localized: Queen
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192837
+    m_Localized: Rook
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192838
+    m_Localized: "Preset \xAB{0}\xBB applied. Don't forget to save."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192839
+    m_Localized: 'Presets:'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192840
+    m_Localized: Pressure cap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192841
+    m_Localized: Pressure per piece (Flat)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192842
+    m_Localized: Reset to default
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192843
+    m_Localized: Risky capture (what can happen to your king on failure)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192844
+    m_Localized: Allowed, no warnings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192845
+    m_Localized: Not even a check is allowed (strict)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192846
+    m_Localized: Allowed, but warns about checkmate
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192847
+    m_Localized: Save
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192848
+    m_Localized: Clock, takeback, material
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192849
+    m_Localized: Mini-games
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192850
+    m_Localized: Duel odds
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192851
+    m_Localized: Outcomes and legality
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192852
+    m_Localized: Piece power
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192853
+    m_Localized: Support cap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192854
+    m_Localized: Factor (Proportional)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192855
+    m_Localized: Support mode
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192856
+    m_Localized: Fixed per piece
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192857
+    m_Localized: Proportional to power
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192858
+    m_Localized: Support per piece (Flat)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192859
+    m_Localized: "Takeback limit vs AI (\u22121 = unlimited)"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192860
+    m_Localized: Takeback with a duel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192861
+    m_Localized: Forbidden
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192862
+    m_Localized: Replay the recorded result
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192863
+    m_Localized: Reroll (sandbox)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192864
+    m_Localized: Settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192865
+    m_Localized: "Underdog (UnderdogK, 0\u20261)"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192866
+    m_Localized: Black
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192867
+    m_Localized: Black
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192868
+    m_Localized: Black
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192869
+    m_Localized: White
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192870
+    m_Localized: White
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192871
+    m_Localized: White
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192872
+    m_Localized: Check!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192873
+    m_Localized: '{0} king is in check!'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192874
+    m_Localized: "choosing a promotion\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192875
+    m_Localized: "duel\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192876
+    m_Localized: 'Duel this move: {0}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192877
+    m_Localized: "History view (read-only) \xB7 {0}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192878
+    m_Localized: 'Last duel: {0}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192879
+    m_Localized: Opponent's move
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192880
+    m_Localized: capture failed, move again
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192881
+    m_Localized: '{0} to move'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192882
+    m_Localized: "You play {0} \xB7 {1}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192883
+    m_Localized: Your move!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192884
+    m_Localized: 'Could not save PGN: {0}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192885
+    m_Localized: 'PGN saved and copied to clipboard:
+
+      {0}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192886
+    m_Localized: "Green sector \u2014 attack ({0}), red \u2014 defense ({1})."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192887
+    m_Localized: Spin
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192888
+    m_Localized: '{0}: spin the wheel!'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192889
+    m_Localized: "{0} spin the wheel\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 846192890
+    m_Localized: "The arrow stopped at {0}% (attack sector 0\u2013{1}%)"
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []

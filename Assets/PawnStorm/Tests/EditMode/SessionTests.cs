@@ -421,7 +421,7 @@ namespace PawnStorm.Core.Tests
         {
             public FixedResolver(string id) { Id = id; }
             public string Id { get; }
-            public string DisplayName => Id;
+            public string NameKey => Id;
             public DuelOdds Odds(DuelBreakdown b) => DuelOdds.Binary(b.Chance);
         }
 
@@ -549,7 +549,8 @@ namespace PawnStorm.Core.Tests
             var pos = Fen.Parse(fen);
             var pseudo = new List<Move>();
             MoveGenerator.GeneratePseudoLegal(pos, pseudo);
-            return LegalityExplainer.WhyIllegal(pos, pseudo.Single(m => m.ToUci() == uci), r ?? new RuleSet(), excluded);
+            Msg m = LegalityExplainer.WhyIllegal(pos, pseudo.Single(x => x.ToUci() == uci), r ?? new RuleSet(), excluded);
+            return m == null ? null : MsgTestUtil.Flat(m);
         }
 
         const string Screenshot5 = "1r6/p2k2pN/2p5/3pp2P/3PpP2/1PN1K3/r4P2/2B4R w - - 0 1";
@@ -559,9 +560,9 @@ namespace PawnStorm.Core.Tests
         public void RelocatedDefenderWouldCheck(string uci, string square)
         {
             string why = Why(Screenshot5, uci, new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.ForbidCheck });
-            StringAssert.Contains($"займёт {square}", why);
-            StringAssert.Contains("шах", why);
-            StringAssert.Contains("Рискованное взятие", why);
+            StringAssert.Contains(square, why);
+            StringAssert.Contains("check", why);
+            StringAssert.Contains("risky", why);
             Assert.IsNull(Why(Screenshot5, uci), "default rule: a check after a failed duel is allowed");
             Assert.IsNull(Why(Screenshot5, uci, new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.Allow }));
         }
@@ -573,36 +574,37 @@ namespace PawnStorm.Core.Tests
             Assert.IsNull(Why(fen, "f1f8"), "legal by default");
             var pos = Fen.Parse(fen);
             Move rxf8 = LegalMoves.Generate(pos, new RuleSet()).Single(m => m.ToUci() == "f1f8");
-            string warning = LegalityExplainer.MateWarning(pos, rxf8, new RuleSet());
-            StringAssert.Contains("займёт f1", warning);
-            StringAssert.Contains("мат", warning);
+            Msg warningMsg = LegalityExplainer.MateWarning(pos, rxf8, new RuleSet());
+            string warning = MsgTestUtil.Flat(warningMsg);
+            StringAssert.Contains("f1", warning);
+            StringAssert.Contains("mate", warning);
         }
 
         [Test]
         public void AttackerDeathWouldExposeKing()
         {
-            StringAssert.Contains("погибнет", Why("k3r3/8/8/8/8/8/4R3/4K3 w - - 0 1", "e2e8", new RuleSet { FailedAttackOutcome = FailedAttackOutcome.AttackerDies, RiskyCapturePolicy = RiskyCapturePolicy.ForbidCheck }));
+            StringAssert.Contains("attacker_died", Why("k3r3/8/8/8/8/8/4R3/4K3 w - - 0 1", "e2e8", new RuleSet { FailedAttackOutcome = FailedAttackOutcome.AttackerDies, RiskyCapturePolicy = RiskyCapturePolicy.ForbidCheck }));
         }
 
         [Test]
         public void DefenderPromotionWouldCheck()
         {
-            StringAssert.Contains("превратится", Why("7k/8/8/8/8/1K6/p7/R7 w - - 0 1", "a1a2", new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.ForbidCheck }));
+            StringAssert.Contains("promote", Why("7k/8/8/8/8/1K6/p7/R7 w - - 0 1", "a1a2", new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.ForbidCheck }));
         }
 
         [Test]
         public void ClassicReasons()
         {
-            StringAssert.Contains("под защитой", Why("4k3/8/8/8/8/3p4/4n3/4K3 w - - 0 1", "e1e2"));
-            StringAssert.Contains("связан", Why("4k3/4r3/8/8/8/2n5/4B3/4K3 w - - 0 1", "e2c4"));
-            StringAssert.Contains("шах не снимает", Why("4k3/8/8/8/8/p7/8/r3K2N w - - 0 1", "h1g3"));
+            StringAssert.Contains("king_takes_defended", Why("4k3/8/8/8/8/3p4/4n3/4K3 w - - 0 1", "e1e2"));
+            StringAssert.Contains("pinned", Why("4k3/4r3/8/8/8/2n5/4B3/4K3 w - - 0 1", "e2c4"));
+            StringAssert.Contains("check_not_escaped", Why("4k3/8/8/8/8/p7/8/r3K2N w - - 0 1", "h1g3"));
         }
 
         [Test]
         public void ExcludedRetry()
         {
             var excluded = new[] { new Move(Squares.Parse("g1"), Squares.Parse("e2"), MoveFlags.Capture) };
-            StringAssert.Contains("уже провалилось", Why("k7/8/8/8/8/8/4r3/4K1N1 w - - 0 1", "g1e2", null, excluded));
+            StringAssert.Contains("failed_this_turn", Why("k7/8/8/8/8/8/4r3/4K1N1 w - - 0 1", "g1e2", null, excluded));
         }
 
         [Test]

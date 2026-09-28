@@ -40,14 +40,14 @@ namespace PawnStorm.Core
         public Side? PendingDrawOfferTo { get; protected set; }
         public Side? PendingTakebackTo { get; protected set; }
         public event Action Changed;
-        public event Action<string> Notice;
+        public event Action<Msg> Notice;
 
         public void Start()
         {
             if (Phase != SessionPhase.GameOver) OnPositionReady();
         }
 
-        protected void Notify(string message) => Notice?.Invoke(message);
+        protected void Notify(Msg message) => Notice?.Invoke(message);
 
         /// <summary>Clocks run only once both sides have made their first move (as on lichess).</summary>
         public bool ClockStarted => Record.BothSidesMoved;
@@ -149,7 +149,7 @@ namespace PawnStorm.Core
                         SameDevice = SameDevice,
                     };
                     request.Trace.ResolverId = resolver.Id;
-                    request.Trace.ResolverName = resolver.DisplayName;
+                    request.Trace.ResolverNameKey = resolver.NameKey;
                     trace = request.Trace;
                     int duelId = ++_duelCounter;
                     _activeDuel = duelId;
@@ -417,7 +417,7 @@ namespace PawnStorm.Core
     {
         public LocalHotSeatSession(RuleSet rules, TimeControl timeControl, ITimeSource time, IRandom random,
                                    IDuelInteraction duels, IReadOnlyList<IDuelResolver> resolvers = null,
-                                   string whiteName = "Белые", string blackName = "Чёрные", Position start = null)
+                                   string whiteName = "White", string blackName = "Black", Position start = null)
             : base(rules, new PlayerInfo(whiteName, PlayerKind.Human), new PlayerInfo(blackName, PlayerKind.Human),
                    timeControl, time, random, duels, resolvers, start)
         {

@@ -10,9 +10,7 @@ namespace PawnStorm.Core
     {
         static readonly PieceType[] PromotionChoices = { PieceType.Queen, PieceType.Rook, PieceType.Bishop, PieceType.Knight };
 
-        public const string RiskySuffix = " Рискованные взятия запрещены (Настройки → «Рискованное взятие»).";
-
-        public static string WhyIllegal(Position pos, Move m, RuleSet r, IReadOnlyCollection<Move> excluded = null)
+        public static Msg WhyIllegal(Position pos, Move m, RuleSet r, IReadOnlyCollection<Move> excluded = null)
         {
             Side us = pos.SideToMove;
             Piece attacker = pos[m.From];
@@ -21,24 +19,24 @@ namespace PawnStorm.Core
             if (excluded != null)
                 foreach (Move x in excluded)
                     if (x.From == m.From && x.To == m.To)
-                        return "Это взятие уже провалилось в этом ходу — повторить его нельзя.";
+                        return new Msg("illegal.failed_this_turn");
 
             if (!MoveGenerator.IsSafeAfterSuccess(pos, m))
             {
                 if (attacker.Type == PieceType.King)
                     return m.IsCapture
-                        ? $"Король не может бить защищённую фигуру: {Lower(victim)} на {Squares.Name(m.VictimSquare)} под защитой."
-                        : "Король не может встать под бой.";
-                if (Attacks.InCheck(pos, us)) return "Ваш король под шахом, а этот ход шах не снимает.";
-                return $"{PieceNames.Ru(attacker.Type)} на {Squares.Name(m.From)} связан(а): после хода ваш король окажется под шахом.";
+                        ? new Msg("illegal.king_takes_defended", Lower(victim), Squares.Name(m.VictimSquare))
+                        : new Msg("illegal.king_into_check");
+                if (Attacks.InCheck(pos, us)) return new Msg("illegal.check_not_escaped");
+                return new Msg("illegal.pinned", PieceNames.Name(attacker.Type), Squares.Name(m.From));
             }
 
             if (!m.IsCapture || !r.DuelsEnabled || DuelMath.IsAutoSuccess(pos, m, r)) return null;
             if (Attacks.InCheck(pos, us) && r.CheckEscapeRule == CheckEscapeRule.MustMoveAgain) return null;
             if (r.RiskyCapturePolicy != RiskyCapturePolicy.ForbidCheck) return null; // only the strict rule forbids
 
-            string reason = FirstFailure(pos, m, r, after => Attacks.InCheck(after, us), strict: true);
-            return reason != null ? reason + RiskySuffix : null;
+            Msg reason = FirstFailure(pos, m, r, after => Attacks.InCheck(after, us), strict: true);
+            return reason != null ? new Msg("illegal.risky", reason) : null;
         }
 
         /// <summary>
@@ -46,16 +44,16 @@ namespace PawnStorm.Core
         /// "При провале дуэли пешка с e5 займёт d4 и поставит мат вашему королю." — null if it cannot.
         /// </summary>
         /// <param name="excluded">This turn's failed MustMoveAgain captures.</param>
-        public static string MateWarning(Position pos, Move m, RuleSet r, IReadOnlyCollection<Move> excluded = null)
+        public static Msg MateWarning(Position pos, Move m, RuleSet r, IReadOnlyCollection<Move> excluded = null)
         {
             if (!LegalMoves.FailureCanMate(pos, m, r, excluded)) return null;
             Side us = pos.SideToMove;
             List<Move> retry = LegalMoves.RetryExclusions(pos, m, r, excluded);
             return FirstFailure(pos, m, r, after => Attacks.InCheck(after, us) && !LegalMoves.HasClassicEscape(after, retry), strict: false)
-                   ?? "При провале дуэли вашему королю будет мат.";
+                   ?? new Msg("fail.generic.mate");
         }
 
-        static string FirstFailure(Position pos, Move m, RuleSet r, System.Func<Position, bool> test, bool strict)
+        static Msg FirstFailure(Position pos, Move m, RuleSet r, System.Func<Position, bool> test, bool strict)
         {
             Piece attacker = pos[m.From];
             Piece victim = pos[m.VictimSquare];
@@ -75,30 +73,25 @@ namespace PawnStorm.Core
             return null;
         }
 
-        static string DescribeFailure(FailureReport rep, Piece attacker, Piece victim, Move m, bool strict)
+        static Msg DescribeFailure(FailureReport rep, Piece attacker, Piece victim, Move m, bool strict)
         {
-            string def = $"{Lower(victim)} с {Squares.Name(m.VictimSquare)}";
-            string result = strict ? "объявит шах вашему королю" : "поставит мат вашему королю";
+            string tail = strict ? ".check" : ".mate";
             switch (rep.Result)
             {
                 case FailResult.DefenderTookSquare:
                     return rep.DefenderPromotion != PieceType.None
-                        ? $"При провале дуэли {def} займёт {Squares.Name(rep.DefenderTo)}, превратится в {PieceNames.RuAccusative(rep.DefenderPromotion)} и {result}."
-                        : $"При провале дуэли {def} займёт {Squares.Name(rep.DefenderTo)} и {result}.";
+                        ? new Msg("fail.take_square.promote" + tail, Lower(victim), Squares.Name(m.VictimSquare), Squares.Name(rep.DefenderTo), PieceNames.Accusative(rep.DefenderPromotion))
+                        : new Msg("fail.take_square" + tail, Lower(victim), Squares.Name(m.VictimSquare), Squares.Name(rep.DefenderTo));
                 case FailResult.BothDestroyed:
-                    return strict
-                        ? $"При ничьей в дуэли {Lower(attacker)} с {Squares.Name(m.From)} погибнет вместе с противником и откроет вашего короля для шаха."
-                        : $"При ничьей в дуэли {Lower(attacker)} с {Squares.Name(m.From)} погибнет вместе с противником, и вашему королю будет мат.";
+                    return new Msg("fail.tie_destroyed" + tail, Lower(attacker), Squares.Name(m.From));
                 case FailResult.AttackerDied:
                 case FailResult.DefenderPinnedStayed:
-                    return strict
-                        ? $"При провале дуэли {Lower(attacker)} с {Squares.Name(m.From)} погибнет и откроет вашего короля для шаха."
-                        : $"При провале дуэли {Lower(attacker)} с {Squares.Name(m.From)} погибнет, и вашему королю будет мат.";
+                    return new Msg("fail.attacker_died" + tail, Lower(attacker), Squares.Name(m.From));
                 default:
-                    return strict ? "При провале дуэли ваш король окажется под шахом." : "При провале дуэли вашему королю будет мат.";
+                    return new Msg("fail.generic" + tail);
             }
         }
 
-        static string Lower(Piece p) => PieceNames.Ru(p.Type).ToLowerInvariant();
+        static Msg Lower(Piece p) => PieceNames.Lower(p.Type);
     }
 }
