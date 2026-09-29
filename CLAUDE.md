@@ -17,6 +17,7 @@ Unity 6000.6 · URP 2D · Input System · C#.
 5. **Scenes/prefabs/assets are changed through the live Editor** (Unity MCP), never by hand-editing `.unity`/`.prefab`/`.asset` YAML.
 6. Small tasks (typos, comments, one-line tweaks): skip Codex, still compile-check in Unity.
 7. **Built-in first.** Before writing a helper, component or system, check whether Unity or an installed package already does it (UI Toolkit control, Localization, Input System, scheduler…). Use that; write your own only when it can't do the job, and say why in a one-line comment. Prefer the current API over one Unity marks obsolete or "consider migrating". A new package needs the user's OK.
+8. **English is the project language.** Code, comments, commit messages, README and docs are written in English. In the game English is the base locale (`en` column of `strings.csv`); other languages are translations of it. Chat with the user may be in any language.
 
 ## Cross-check loop (`/crosscheck <task>`)
 1. **Plan**: short plan. For large or architectural tasks, send the plan to Codex before writing code.
