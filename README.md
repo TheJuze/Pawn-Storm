@@ -1,79 +1,79 @@
 # Pawn Storm
 
-Шахматы, в которых каждое взятие — дуэль. Шанс атаки зависит от силы фигур, дерзости слабого атакующего,
-стойкости слабого защитника, поддержки и давления соседних фигур. Исход решает мини-игра (в релизе — кубики).
-По умолчанию победитель дуэли занимает клетку проигравшего.
+Chess where every capture is a duel. The attack's chance depends on piece strength, the daring of a weaker attacker,
+the resilience of a weaker defender, and support and pressure from nearby pieces. A mini-game decides the outcome
+(dice in the release build). By default the duel's winner takes the loser's square.
 
-- Игра вдвоём за одним устройством или против ИИ (3 уровня).
-- Полные шахматные правила, часы с пресетами и своим контролем, откат хода, экспорт PGN.
-- Любую прошедшую дуэль можно заново открыть из истории ходов.
-- Русский и английский.
+- Two players on one device, or against the AI (3 levels).
+- Full chess rules, a clock with presets and custom time control, takebacks, PGN export.
+- Any past duel can be reopened from the move history.
+- English and Russian.
 
-Полное ТЗ — [docs/SPEC.md](docs/SPEC.md), архитектура и решения по спорным местам — [docs/PLAN.md](docs/PLAN.md).
+Original brief: [docs/SPEC.md](docs/SPEC.md). Architecture and rulings on ambiguous points: [docs/PLAN.md](docs/PLAN.md).
 
-## Запуск
+## Running
 
-1. Unity **6000.6.1f1** (URP 2D). Открыть папку проекта в Unity Hub.
-2. Сцена `Assets/PawnStorm/Scenes/Main.unity`, Play.
+1. Unity **6000.6.1f1** (URP 2D). Open the project folder in Unity Hub.
+2. Open `Assets/PawnStorm/Scenes/Main.unity` and press Play.
 
-Если сцена или конфиги пропали, меню **Pawn Storm ▸ Setup Project Assets** пересоздаёт их (идемпотентно, несохранённые
-правки сцены не выбрасывает).
+If the scene or configs go missing, **Pawn Storm ▸ Setup Project Assets** rebuilds them. It is idempotent and never
+discards unsaved scene edits.
 
-## Устройство проекта
+## Project layout
 
 ```
 Assets/PawnStorm/
-  Core/          Вся логика на чистом C# без UnityEngine: доска, ходы, правила, дуэли, часы, история/PGN, ИИ, сессии.
-  Game/          Unity-слой: показывает состояние Core и передаёт ввод.
-    UI/          Экраны (AppRoot — точка входа), доска, диалоги.
-    MiniGames/   Мини-игры дуэлей (кубики, прятки, колесо, карты).
-    Config/      ScriptableObject-конфиги и сохранение настроек игрока (JSON в persistentDataPath).
-  UI/            UXML-разметка экранов и стили (PawnStorm.uss) — правятся в UI Builder.
-  Localization/  strings.csv (источник правды для текстов) и таблицы пакета Localization.
-  Config/        Ассеты: RulesConfig (правила по умолчанию), MiniGameRegistry, GameAssets, PanelSettings.
-  Editor/        Меню Pawn Storm ▸ … (сборка ассетов, импорт локализации).
-  Tests/         EditMode-тесты (Core и Game).
+  Core/          All game logic in plain C#, no UnityEngine: board, moves, rules, duels, clock, history/PGN, AI, sessions.
+  Game/          Unity layer: shows Core state and forwards input.
+    UI/          Screens (AppRoot is the entry point), board, dialogs.
+    MiniGames/   Duel mini-games (dice, hide-and-seek, wheel, cards).
+    Config/      ScriptableObject configs and player settings (JSON in persistentDataPath).
+  UI/            UXML screen layouts and styles (PawnStorm.uss); edit them in UI Builder.
+  Localization/  strings.csv (source of truth for all text) and the Localization package tables.
+  Config/        Assets: RulesConfig (default rules), MiniGameRegistry, GameAssets, PanelSettings.
+  Editor/        The Pawn Storm ▸ … menu (asset setup, localization import).
+  Tests/         EditMode tests (Core and Game).
 ```
 
-Правило слоёв: `Core` не ссылается на Unity (`noEngineReferences`), весь текст в нём — ключи `Msg`; случайность
-через `IRandom`, время через `ITimeSource`, поэтому логика целиком покрыта тестами.
+Layering rule: `Core` has no Unity references (`noEngineReferences`) and holds all text as `Msg` keys. Randomness
+goes through `IRandom` and time through `ITimeSource`, so the logic is fully covered by tests.
 
-Интерфейс сделан на UI Toolkit и стандартных решениях Unity: `PanelRenderer`, пакет Localization, `ToggleButtonGroup`,
-действия Input System (карта `Game`). Таблица «что чем сделано» — в [CLAUDE.md](CLAUDE.md#built-ins-in-use-extend-dont-duplicate).
-Прежде чем писать своё, проверьте, нет ли готового у Unity.
+The UI is built with UI Toolkit and standard Unity solutions: `PanelRenderer`, the Localization package,
+`ToggleButtonGroup`, Input System actions (the `Game` map). The "what is built with what" table is in
+[CLAUDE.md](CLAUDE.md#built-ins-in-use-extend-dont-duplicate). Check for a Unity built-in before writing your own.
 
-## Частые задачи
+## Common tasks
 
-**Тексты и переводы.** Правьте `Assets/PawnStorm/Localization/strings.csv` (колонки `Key,en,ru`), затем
-**Pawn Storm ▸ Import Localization**. В коде: `L.T("ключ", аргументы)`, в UXML — привязка `LocalizedString`
-к таблице `PawnStorm`. Новый язык: добавить колонку в CSV и локаль в `LocalizationSetup.Locales`.
+**Text and translations.** Edit `Assets/PawnStorm/Localization/strings.csv` (columns `Key,en,ru`), then run
+**Pawn Storm ▸ Import Localization**. In code use `L.T("key", args)`; in UXML bind a `LocalizedString` to the
+`PawnStorm` table. To add a language, add a CSV column and a locale in `LocalizationSetup.Locales`.
 
-**Правила по умолчанию.** Ассет `Config/RulesConfig.asset` в инспекторе. У игрока свои настройки (экран «Настройки»,
-режим разработчика открывает все параметры); они лежат в `settings.json` в `Application.persistentDataPath`.
+**Default rules.** Edit `Config/RulesConfig.asset` in the Inspector. Players keep their own settings (the Settings
+screen; developer mode shows every parameter), stored in `settings.json` under `Application.persistentDataPath`.
 
-**Разметка экранов.** `UI/*.uxml` в UI Builder. Код ищет элементы по `name` (список — в комментарии в начале каждого
-UXML); удалённая кнопка только даёт предупреждение в консоли.
+**Screen layouts.** Edit `UI/*.uxml` in UI Builder. Code finds elements by `name` (each UXML lists them in a comment at
+the top); removing a button only logs a warning.
 
-**Клавиши.** `Assets/Settings/InputSystem_Actions.inputactions`, карта `Game`: Esc — назад, ←/→ — ход по истории,
-Home/↑ и End/↓ — начало/конец, F — перевернуть доску. Переназначаются там же, без кода.
+**Keys.** `Assets/Settings/InputSystem_Actions.inputactions`, map `Game`: Esc goes back, ←/→ step through the history,
+Home/↑ and End/↓ jump to the start/end, F flips the board. Rebind them there, no code changes needed.
 
-## Тесты
+## Tests
 
-Window ▸ General ▸ Test Runner ▸ EditMode ▸ Run All. Из терминала при открытом редакторе: `tools/ai/unity-tests.sh`
-(по умолчанию `PawnStorm.Core.Tests`, сборку можно передать аргументом).
+Window ▸ General ▸ Test Runner ▸ EditMode ▸ Run All. From a terminal with the Editor open: `tools/ai/unity-tests.sh`
+(defaults to `PawnStorm.Core.Tests`; pass another assembly as an argument).
 
-## Сборка
+## Building
 
-Профили в File ▸ Build Profiles. Основная цель — Web (WebGL); сборка кладётся в `build/` (в git не попадает).
-Особенности WebGL учтены в коде: ИИ считает в главном потоке, локализация грузится асинхронно, кнопки «Выход» в
-браузере нет.
+Profiles are in File ▸ Build Profiles. The main target is Web (WebGL); builds go to `build/` (not in git).
+The code already handles WebGL specifics: the AI runs on the main thread, localization loads asynchronously, and the
+Quit button is hidden in the browser.
 
-## Разработка с ИИ
+## AI-assisted development
 
-Код пишет Claude Code, независимое ревью делает Codex (`tools/ai/codex-review.sh`), Unity Editor через MCP — источник
-правды по компиляции и тестам. Правила команды — в [CLAUDE.md](CLAUDE.md).
+Claude Code writes the code, Codex does an independent review (`tools/ai/codex-review.sh`), and the Unity Editor
+(via MCP) is the source of truth for compilation and tests. Team rules: [CLAUDE.md](CLAUDE.md).
 
-## Лицензии графики и шрифтов
+## Art and font licenses
 
-- Фигуры — cburnett (lichess), CC BY-SA 3.0: `Assets/PawnStorm/Art/Pieces/LICENSE.txt`.
-- Шрифты Noto Sans и Noto Sans Symbols 2 — SIL OFL: `Assets/PawnStorm/Art/Fonts/OFL.txt`.
+- Pieces: cburnett (lichess), CC BY-SA 3.0, see `Assets/PawnStorm/Art/Pieces/LICENSE.txt`.
+- Fonts: Noto Sans and Noto Sans Symbols 2, SIL OFL, see `Assets/PawnStorm/Art/Fonts/OFL.txt`.
