@@ -73,9 +73,11 @@ namespace PawnStorm.Game
             if (reset != null) reset.style.display = _devMode ? DisplayStyle.Flex : DisplayStyle.None;
             _presetInfo = Ui.Get<Label>(layout, "preset-info");
 
-            Toggle fast = Ui.Get<Toggle>(layout, "fast-animations");
-            fast.SetValueWithoutNotify(_rules.AnimationsFast);
-            fast.RegisterValueChangedCallback(e => { _rules.AnimationsFast = e.newValue; RefreshPresets(); });
+            SecondsSlider(layout, "duel-animation", () => _rules.DuelAnimationSeconds, v => _rules.DuelAnimationSeconds = v);
+            Toggle autoStart = Ui.Get<Toggle>(layout, "duel-auto-start");
+            autoStart.SetValueWithoutNotify(_rules.DuelAutoStart);
+            autoStart.RegisterValueChangedCallback(e => _rules.DuelAutoStart = e.newValue);
+            SecondsSlider(layout, "duel-auto-start-pause", () => _rules.DuelAutoStartPause, v => _rules.DuelAutoStartPause = v);
             Toggle dev = Ui.Get<Toggle>(layout, "dev-mode");
             dev.SetValueWithoutNotify(_devMode);
             dev.RegisterValueChangedCallback(e => { _devMode = e.newValue; Rebuild(); });
@@ -89,12 +91,27 @@ namespace PawnStorm.Game
             BuildForm();
         }
 
+        /// <summary>A 0…2 s slider with its input field; values snap to 0.05 s.</summary>
+        static void SecondsSlider(VisualElement layout, string name, Func<float> get, Action<float> set)
+        {
+            Slider slider = Ui.Get<Slider>(layout, name);
+            slider.SetValueWithoutNotify(get());
+            slider.RegisterValueChangedCallback(e =>
+            {
+                float v = Mathf.Clamp(Mathf.Round(e.newValue * 20f) / 20f, slider.lowValue, slider.highValue);
+                set(v);
+                if (!Mathf.Approximately(v, e.newValue)) slider.SetValueWithoutNotify(v);
+            });
+        }
+
         void ApplyPreset(RuleSet preset, string name)
         {
             // A preset sets the duel rules; the mini-game and the player's options stay as they are.
             preset.MiniGameMode = _rules.MiniGameMode;
             preset.MiniGameId = _rules.MiniGameId;
-            preset.AnimationsFast = _rules.AnimationsFast;
+            preset.DuelAnimationSeconds = _rules.DuelAnimationSeconds;
+            preset.DuelAutoStart = _rules.DuelAutoStart;
+            preset.DuelAutoStartPause = _rules.DuelAutoStartPause;
             preset.HideSeekAutoPlaceForHuman = _rules.HideSeekAutoPlaceForHuman;
             _rules = preset;
             BuildForm();
@@ -126,7 +143,9 @@ namespace PawnStorm.Game
             RuleSet r = rules.Clone();
             r.MiniGameMode = MiniGameMode.Specific;
             r.MiniGameId = "";
-            r.AnimationsFast = false;
+            r.DuelAnimationSeconds = RuleSet.DefaultDuelAnimation;
+            r.DuelAutoStart = false;
+            r.DuelAutoStartPause = 0f;
             r.HideSeekAutoPlaceForHuman = false;
             return JsonUtility.ToJson(r);
         }

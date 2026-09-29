@@ -128,7 +128,10 @@ Implement 4 mini-games:
    The attacker draws one face-down card.
 
 `MiniGameMode`: a specific mini-game or "Random for each duel".
-The `AnimationsFast` flag speeds up all mini-games.
+`DuelAnimationSeconds` (0…2 s, default 1.2 = the dice roll) sets the length of the duel animations; every
+other mini-game animation and pause scales with it, 0 = instant. The board's "poof" is not affected.
+`DuelAutoStart`: a human attacker's roll/spin starts by itself after `DuelAutoStartPause` (0…2 s, default 0.6;
+still time to withdraw); the duel window has the same checkbox, and ticking it there saves the setting.
 In a future online mode the server or host decides the duel, so the UI receives a finished result.
 
 ## Game UI (modelled on lichess)

@@ -1162,6 +1162,26 @@ MonoBehaviour:
     m_Localized: A tie kills both pieces.
     m_Metadata:
       m_Items: []
+  - m_Id: 580029430882304
+    m_Localized: Start automatically
+    m_Metadata:
+      m_Items: []
+  - m_Id: 580029456048128
+    m_Localized: Animation speed-up (100% = instant)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 580029456048129
+    m_Localized: Start duels automatically
+    m_Metadata:
+      m_Items: []
+  - m_Id: 585612989030400
+    m_Localized: Duel animation, s
+    m_Metadata:
+      m_Items: []
+  - m_Id: 585613010001920
+    m_Localized: Auto-start pause, s
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

@@ -36,7 +36,12 @@ namespace PawnStorm.Core
         public PlayerKind AttackerKind;
         public PlayerKind DefenderKind;
         public IRandom Random;
-        public bool AnimationsFast;
+        /// <summary>RuleSet.DuelAnimationSeconds: length of the main duel animation, 0 = instant.</summary>
+        public float AnimationSeconds = RuleSet.DefaultDuelAnimation;
+        /// <summary>RuleSet.DuelAutoStart: a human attacker's duel starts without waiting for the button.</summary>
+        public bool AutoStart;
+        /// <summary>RuleSet.DuelAutoStartPause, seconds.</summary>
+        public float AutoStartPause;
         public bool HideSeekAutoPlaceForHuman;
         /// <summary>Both sides are humans on one device (hide-and-seek shows a "pass the device" screen).</summary>
         public bool SameDevice;

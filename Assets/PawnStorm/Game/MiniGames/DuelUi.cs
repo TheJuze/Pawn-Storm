@@ -70,6 +70,48 @@ namespace PawnStorm.Game
             return (ok, value);
         }
 
+        /// <summary>
+        /// The attacker's start of the duel: <paramref name="start"/> clicked or, with auto-start ticked, the auto-start
+        /// pause (time to withdraw with Esc or to untick auto-start).
+        /// Adds the auto-start checkbox, which also saves the choice for later duels. Returns false if the attacker withdrew.
+        /// </summary>
+        public static Task<bool> StartOrWithdraw(DuelContext ctx, Frame f, Button start) =>
+            CommitOrWithdraw(ctx, f, t => WaitStart(ctx, f, start, t));
+
+        static async Task WaitStart(DuelContext ctx, Frame f, Button start, CancellationToken ct)
+        {
+            var go = new TaskCompletionSource<bool>();
+            IVisualElementScheduledItem timer = null;
+            void Arm(bool on)
+            {
+                timer?.Pause();
+                timer = on ? start.schedule.Execute(() => go.TrySetResult(true)).StartingIn((long)(ctx.Request.AutoStartPause * 1000f)) : null;
+            }
+            var auto = new Toggle(L.T("duel.auto_start")) { value = ctx.Request.AutoStart };
+            auto.AddToClassList("duel-autostart");
+            auto.RegisterValueChangedCallback(e =>
+            {
+                ctx.Request.AutoStart = e.newValue;
+                ctx.AutoStartChanged?.Invoke(e.newValue);
+                if (!go.Task.IsCompleted) Arm(e.newValue);
+            });
+            f.Panel.Add(auto);
+
+            void Clicked() => go.TrySetResult(true);
+            start.clicked += Clicked;
+            Arm(ctx.Request.AutoStart);
+            try
+            {
+                using (ct.Register(() => go.TrySetCanceled()))
+                    await go.Task;
+            }
+            finally
+            {
+                start.clicked -= Clicked;
+                timer?.Pause();
+            }
+        }
+
         public static void Committed(Frame f)
         {
             f.Withdraw.style.display = DisplayStyle.None;

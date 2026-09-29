@@ -58,6 +58,8 @@ namespace PawnStorm.Game
         bool _flipped;
         int _view = Live;
         int _selected = -1;
+        /// <summary>The selected piece was pressed again: a release without dragging unselects it.</summary>
+        bool _deselectOnRelease;
         /// <summary>Piece looked at without moving it (enemy, or any piece off your turn): its capture chances.</summary>
         int _inspected = -1;
         Side _inspectedSide;
@@ -136,7 +138,7 @@ namespace PawnStorm.Game
             overlay.pickingMode = PickingMode.Ignore;
             _dialogs = new Dialogs(overlay, _assets);
             _dialogs.ShowElementTooltips(Root);
-            _host = new MiniGameHost(_assets, overlay, app.transform, _dialogs);
+            _host = new MiniGameHost(_assets, overlay, app.transform, _dialogs, SaveAutoStart);
 
             _s = CreateSession(config, _host);
             _s.Changed += Refresh;
@@ -144,6 +146,9 @@ namespace PawnStorm.Game
 
             _board.SquareClicked += OnSquareClicked;
             _board.SquareHovered += OnSquareHovered;
+            _board.CanDrag = sq => sq == _selected && IsLive && _dialogs.OpenCount == 0 && _s.CanMove(SideToMove);
+            _board.PieceDropped += OnPieceDropped;
+            _board.PressReleased += OnPressReleased;
             _moves.TurnClicked += OnTurnClicked;
             _moves.TurnHovered += OnTurnHovered;
 
@@ -366,32 +371,63 @@ namespace PawnStorm.Game
 
         void OnSquareClicked(int sq)
         {
+            _deselectOnRelease = false;
             if (!IsLive) { SetView(Live); return; }
             if (_dialogs.OpenCount > 0) return;
             Side stm = SideToMove;
             Piece p = _s.Match.Position[sq];
             if (!_s.CanMove(stm)) { Inspect(sq); return; }
 
-            if (_selected >= 0 && _s.Match.LegalMoves.Any(m => m.From == _selected && m.To == sq))
-            {
-                _ = TryMove(_selected, sq);
-                return;
-            }
-            if (_selected >= 0)
-            {
-                Move blocked = BlockedCapturesFrom(_selected).FirstOrDefault(m => m.To == sq);
-                if (blocked.IsCapture)
-                {
-                    _dialogs.Toast($"{BreakdownView.BlockedIcon} {WhyIllegal(blocked)}", 6f);
-                    return;
-                }
-            }
+            if (_selected >= 0 && MoveOrExplain(_selected, sq)) return;
             if (!p.IsNone && p.Side != stm) { Inspect(sq); return; }
+            // Pressing the selected piece again may start a drag: it is let go only on a plain click (release).
+            if (sq == _selected) { _deselectOnRelease = true; return; }
             // Any own piece can be selected; one without moves is marked and says why.
             _inspected = -1;
-            _selected = !p.IsNone && sq != _selected ? sq : -1;
+            _selected = !p.IsNone ? sq : -1;
             if (_selected >= 0 && !_s.Match.LegalMoves.Any(m => m.From == sq)) _dialogs.Toast(NoMovesReason(sq), 3f);
             Refresh();
+        }
+
+        /// <summary>
+        /// Plays <paramref name="from"/>→<paramref name="to"/> if legal, or explains why a capture there is forbidden.
+        /// False when the square is neither (the click or drop means something else).
+        /// </summary>
+        bool MoveOrExplain(int from, int to)
+        {
+            if (_s.Match.LegalMoves.Any(m => m.From == from && m.To == to))
+            {
+                _ = TryMove(from, to);
+                return true;
+            }
+            Move blocked = BlockedCapturesFrom(from).FirstOrDefault(m => m.To == to);
+            if (!blocked.IsCapture) return false;
+            _dialogs.Toast($"{BreakdownView.BlockedIcon} {WhyIllegal(blocked)}", 6f);
+            return true;
+        }
+
+        /// <summary>A dragged piece released over a square: the same as clicking that square, except it never selects.</summary>
+        void OnPieceDropped(int from, int to)
+        {
+            _deselectOnRelease = false;
+            if (to < 0 || to == from || from != _selected || !IsLive || _dialogs.OpenCount > 0 || !_s.CanMove(SideToMove)) return;
+            MoveOrExplain(from, to);
+        }
+
+        void OnPressReleased(int sq)
+        {
+            if (!_deselectOnRelease || sq != _selected) return;
+            _deselectOnRelease = false;
+            _selected = -1;
+            Refresh();
+        }
+
+        /// <summary>The auto-start checkbox of a duel window: kept for this game and saved for the next ones.</summary>
+        void SaveAutoStart(bool on)
+        {
+            _s.Rules.DuelAutoStart = on;
+            _app.Settings.rules.DuelAutoStart = on;
+            _app.SaveSettings();
         }
 
         /// <summary>Shows (or, clicked again, hides) the capture chances of a piece that is not being moved.</summary>

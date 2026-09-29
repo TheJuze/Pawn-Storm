@@ -27,9 +27,22 @@ namespace PawnStorm.Game
         int _dragFrom = -1, _dragTo = -1;
         Color _dragColor;
 
+        // Moving a piece by dragging: left press on a square that CanDrag allows, then past DragThreshold.
+        const float DragThreshold = 6f;
+        readonly VisualElement _ghost;
+        int _pressSq = -1, _pressPointer = -1, _overSq = -1;
+        Vector2 _pressPos;
+        bool _dragging;
+
         public event Action<int> SquareClicked;
         /// <summary>Square under the pointer, -1 when it leaves the board. Second argument: pointer position in panel space.</summary>
         public event Action<int, Vector2> SquareHovered;
+        /// <summary>May the piece on this square be picked up? Asked right after <see cref="SquareClicked"/>.</summary>
+        public Func<int, bool> CanDrag;
+        /// <summary>A dragged piece was released: from, to (-1 = off the board).</summary>
+        public event Action<int, int> PieceDropped;
+        /// <summary>A left press that could have become a drag ended without moving (a plain click on that square).</summary>
+        public event Action<int> PressReleased;
 
         public BoardView(GameAssets assets)
         {
@@ -45,6 +58,7 @@ namespace PawnStorm.Game
                     {
                         ClearAnnotations();
                         SquareClicked?.Invoke(s);
+                        if (_pressSq < 0 && CanDrag != null && CanDrag(s)) BeginPress(s, e.pointerId, e.position);
                     }
                     else if (e.button == 1)
                     {
@@ -85,13 +99,105 @@ namespace PawnStorm.Game
             _annotations.style.bottom = 0;
             _annotations.generateVisualContent += DrawAnnotations;
 
-            RegisterCallback<PointerUpEvent>(e => { if (e.button == 1) FinishAnnotation(); });
+            _ghost = Ui.El("drag-ghost", this);
+            _ghost.pickingMode = PickingMode.Ignore;
+            _ghost.style.display = DisplayStyle.None;
+
+            RegisterCallback<PointerMoveEvent>(OnPointerMove);
+            RegisterCallback<PointerUpEvent>(e =>
+            {
+                if (e.button == 1) FinishAnnotation();
+                else if (e.button == 0 && e.pointerId == _pressPointer) EndPress(e.position);
+            });
+            RegisterCallback<PointerCaptureOutEvent>(_ => CancelPress());
             RegisterCallback<PointerLeaveEvent>(e =>
             {
                 CancelAnnotation();
                 SquareHovered?.Invoke(-1, e.position);
             });
             Layout();
+        }
+
+        // ---- dragging a piece ----
+
+        void BeginPress(int sq, int pointerId, Vector2 pos)
+        {
+            _pressSq = sq;
+            _pressPointer = pointerId;
+            _pressPos = pos;
+            _dragging = false;
+            this.CapturePointer(pointerId); // moves and the release reach the board even outside it
+        }
+
+        void OnPointerMove(PointerMoveEvent e)
+        {
+            if (_pressSq < 0 || e.pointerId != _pressPointer) return;
+            Vector2 pos = e.position;
+            if (!_dragging)
+            {
+                if ((pos - _pressPos).sqrMagnitude < DragThreshold * DragThreshold) return;
+                _dragging = true;
+                _ghost.style.backgroundImage = _pieces[_pressSq].resolvedStyle.backgroundImage;
+                _ghost.style.width = Length.Percent(12.5f);
+                _ghost.style.height = Length.Percent(12.5f);
+                _ghost.style.display = DisplayStyle.Flex;
+                _ghost.BringToFront();
+                _pieces[_pressSq].AddToClassList("dragged");
+                AddToClassList("dragging");
+            }
+            Vector2 local = this.WorldToLocal(pos);
+            float cell = contentRect.width / 8f;
+            _ghost.style.left = local.x - cell * 0.5f;
+            _ghost.style.top = local.y - cell * 0.5f;
+            int over = SquareAt(local);
+            if (over != _overSq)
+            {
+                if (_overSq >= 0) _squares[_overSq].RemoveFromClassList("drag-over");
+                _overSq = over;
+                if (over >= 0) _squares[over].AddToClassList("drag-over");
+                SquareHovered?.Invoke(over, pos); // the capture chances follow the dragged piece
+            }
+        }
+
+        void EndPress(Vector2 pos)
+        {
+            int from = _pressSq;
+            bool dragged = _dragging;
+            int to = SquareAt(this.WorldToLocal(pos));
+            ReleasePress();
+            if (dragged) PieceDropped?.Invoke(from, to);
+            else PressReleased?.Invoke(from);
+        }
+
+        /// <summary>The press ends without a move (capture lost, e.g. the board was rebuilt).</summary>
+        void CancelPress()
+        {
+            if (_pressSq < 0) return;
+            ReleasePress();
+        }
+
+        void ReleasePress()
+        {
+            int pointer = _pressPointer;
+            if (_pressSq >= 0) _pieces[_pressSq].RemoveFromClassList("dragged");
+            if (_overSq >= 0) _squares[_overSq].RemoveFromClassList("drag-over");
+            _pressSq = _pressPointer = _overSq = -1;
+            _dragging = false;
+            _ghost.style.display = DisplayStyle.None;
+            RemoveFromClassList("dragging");
+            if (pointer >= 0 && this.HasPointerCapture(pointer)) this.ReleasePointer(pointer);
+        }
+
+        /// <summary>Square at a board-local point, -1 outside the board.</summary>
+        int SquareAt(Vector2 local)
+        {
+            Rect r = contentRect;
+            if (r.width <= 0f || !r.Contains(local)) return -1;
+            int col = Mathf.Clamp((int)(local.x / (r.width / 8f)), 0, 7);
+            int row = Mathf.Clamp((int)(local.y / (r.height / 8f)), 0, 7);
+            int file = _flipped ? 7 - col : col;
+            int rank = _flipped ? row : 7 - row;
+            return Squares.Make(file, rank);
         }
 
         public bool Flipped
@@ -127,6 +233,7 @@ namespace PawnStorm.Game
             {
                 Piece p = pos[sq];
                 _pieces[sq].style.backgroundImage = p.IsNone ? null : _assets.Piece(p.Type, p.Side);
+                _squares[sq].EnableInClassList("occupied", !p.IsNone);
                 _wounds[sq].text = p.Wounds > 0 ? "⚕" + (p.Wounds > 1 ? p.Wounds.ToString() : "") : "";
                 _wounds[sq].style.display = p.Wounds > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             }
@@ -178,6 +285,7 @@ namespace PawnStorm.Game
                 dirs[i] = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
             }
 
+            // Fixed length whatever the duel animation setting: it runs on its own and never holds up the game.
             const float duration = 0.7f;
             float start = Time.realtimeSinceStartup;
             IVisualElementScheduledItem item = null;

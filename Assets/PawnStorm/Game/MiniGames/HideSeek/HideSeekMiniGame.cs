@@ -38,7 +38,7 @@ namespace PawnStorm.Game
                     ctx.Request.SetActor(ctx.Attacker);
                     f.Status.text = L.T("hideseek.attack_prompt", attacker);
                     Button go = Ui.Btn(L.T("action.attack"), null, "btn primary duel-roll", f.Panel);
-                    bool committed = await DuelUi.CommitOrWithdraw(ctx, f, t => Ui.WaitClick(go, t));
+                    bool committed = await DuelUi.StartOrWithdraw(ctx, f, go);
                     go.RemoveFromHierarchy();
                     if (!committed) return DuelOutcome.Withdrawn;
                 }
