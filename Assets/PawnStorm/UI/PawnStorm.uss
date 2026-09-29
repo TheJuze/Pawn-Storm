@@ -454,3 +454,21 @@
 .duel-stats-main .duel-stats-label, .duel-stats-main .duel-stats-cell { -unity-font-style: bold; }
 .duel-stats-luck .duel-stats-cell { color: #e5c07b; }
 .duel-stats-none { font-size: 17px; color: var(--text); }
+
+/* ---------- dragging a piece ---------- */
+.drag-ghost { position: absolute; -unity-background-scale-mode: scale-to-fit; }
+.piece.dragged { opacity: 0.3; }
+.square.drag-over { border-width: 4px; border-color: rgba(255, 255, 255, 0.65); }
+
+/* ---------- duel auto-start ---------- */
+.duel-autostart { align-self: center; margin-top: 8px; }
+.duel-autostart .unity-toggle__text { color: var(--text); font-size: 16px; }
+
+/* ---------- hand cursor on everything clickable ---------- */
+/* Runtime panels ignore cursor keywords (link, pointer); only a texture works. Hotspot = the index fingertip. */
+.unity-button, .unity-toggle__input, .unity-base-slider__drag-container, .unity-base-popup-field__input,
+.move-cell, .card.pickable, .hs-cell.pickable,
+.square.occupied, .square.target, .square.target-capture, .square.target-blocked, .square.target-risky {
+    cursor: url("../Art/Cursors/Hand.png") 6 1;
+}
+.unity-button:disabled, .move-cell.empty { cursor: initial; }

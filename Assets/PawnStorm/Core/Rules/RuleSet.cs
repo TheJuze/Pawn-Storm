@@ -56,7 +56,17 @@ namespace PawnStorm.Core
         public string MiniGameId = "instant";
         /// <summary>Hide-and-seek: a human defender's hiding spots are placed automatically instead of picked.</summary>
         public bool HideSeekAutoPlaceForHuman = false;
-        public bool AnimationsFast = false;
+        /// <summary>Normal length of the main duel animation (the dice roll), seconds.</summary>
+        public const float DefaultDuelAnimation = 1.2f;
+        /// <summary>
+        /// Length of the main duel animation (the dice roll), 0 = instant … 2 s; every other duel animation and pause
+        /// scales with it.
+        /// </summary>
+        public float DuelAnimationSeconds = DefaultDuelAnimation;
+        /// <summary>A human attacker's duel starts by itself after <see cref="DuelAutoStartPause"/> instead of waiting for the button.</summary>
+        public bool DuelAutoStart = false;
+        /// <summary>Seconds before an auto-started duel begins (time to withdraw), 0 … 2.</summary>
+        public float DuelAutoStartPause = 0.6f;
 
         public ClockDuringDuel ClockDuringDuel = ClockDuringDuel.Paused;
         public TakebackDuelPolicy TakebackDuelPolicy = TakebackDuelPolicy.ReplayRecorded;
@@ -89,6 +99,8 @@ namespace PawnStorm.Core
             PressureCap = Clamp(PressureCap, 0f, 100f);
             SupportFactor = Clamp(SupportFactor, 0f, 10f);
             MinChance = Clamp(MinChance, 0f, 0.49f);
+            DuelAnimationSeconds = Clamp(DuelAnimationSeconds, 0f, 2f);
+            DuelAutoStartPause = Clamp(DuelAutoStartPause, 0f, 2f);
             if (string.IsNullOrEmpty(MiniGameId)) MiniGameId = InstantResolver.IdValue;
             if (TakebackLimitVsAI < -1) TakebackLimitVsAI = -1;
             SupportMode = Defined(SupportMode, SupportMode.Flat);

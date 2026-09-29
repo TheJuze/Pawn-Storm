@@ -1,7 +1,7 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
     <Style src="PawnStorm.uss" />
     <!-- Settings. Code (SettingsScreen.cs) looks up: language-chips, preset-chips (both filled by code),
-         reset-default (dev mode only), preset-info, fast-animations, dev-mode, dev-form (dev-mode rows, filled by code),
+         reset-default (dev mode only), preset-info, duel-animation, duel-auto-start, duel-auto-start-pause, dev-mode, dev-form (dev-mode rows, filled by code),
          note, save, cancel. -->
     <ui:VisualElement class="app settings-screen">
         <ui:VisualElement class="settings-card">
@@ -42,12 +42,29 @@
                     </Bindings>
                 </ui:Label>
                 <ui:VisualElement class="settings-row">
-                    <ui:Label text="Fast animations" class="settings-label">
+                    <ui:Label text="Duel animation, s" class="settings-label">
                         <Bindings>
-                            <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="settings.fast_animations" />
+                            <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="settings.duel_animation" />
                         </Bindings>
                     </ui:Label>
-                    <ui:Toggle name="fast-animations" class="settings-toggle" />
+                    <!-- Seconds of the dice roll; 0 = instant, the other duel animations scale with it. -->
+                    <ui:Slider name="duel-animation" low-value="0" high-value="2" show-input-field="true" class="settings-field settings-slider" />
+                </ui:VisualElement>
+                <ui:VisualElement class="settings-row">
+                    <ui:Label text="Start duels automatically" class="settings-label">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="settings.duel_auto_start" />
+                        </Bindings>
+                    </ui:Label>
+                    <ui:Toggle name="duel-auto-start" class="settings-toggle" />
+                </ui:VisualElement>
+                <ui:VisualElement class="settings-row">
+                    <ui:Label text="Auto-start pause, s" class="settings-label">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="settings.duel_auto_start_pause" />
+                        </Bindings>
+                    </ui:Label>
+                    <ui:Slider name="duel-auto-start-pause" low-value="0" high-value="2" show-input-field="true" class="settings-field settings-slider" />
                 </ui:VisualElement>
                 <ui:VisualElement class="settings-row">
                     <ui:Label text="Developer mode: all parameters" class="settings-label">

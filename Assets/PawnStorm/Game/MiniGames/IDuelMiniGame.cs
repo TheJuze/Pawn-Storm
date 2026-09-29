@@ -35,8 +35,10 @@ namespace PawnStorm.Game
         public Side Defender => Request.AttackerSide.Opponent();
         public bool AttackerIsHuman => Request.AttackerKind == PlayerKind.Human;
         public bool DefenderIsHuman => Request.DefenderKind == PlayerKind.Human;
-        /// <summary>Animation time multiplier (AnimationsFast shortens everything).</summary>
-        public float Speed => Request.AnimationsFast ? 0.35f : 1f;
+        /// <summary>Animation time multiplier: 1 = normal, 0 = instant (RuleSet.DuelAnimationSeconds relative to its default).</summary>
+        public float Speed => Request.AnimationSeconds / RuleSet.DefaultDuelAnimation;
+        /// <summary>Saves the auto-start choice made in the duel window (settings and the running game).</summary>
+        public System.Action<bool> AutoStartChanged;
 
         /// <summary>Only a human attacker may call the attack off, and only before committing.</summary>
         public bool CanWithdraw => AttackerIsHuman;

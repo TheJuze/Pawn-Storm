@@ -146,7 +146,9 @@ namespace PawnStorm.Core
                         AttackerKind = Player(mover).Kind,
                         DefenderKind = Player(mover.Opponent()).Kind,
                         Random = Random,
-                        AnimationsFast = Rules.AnimationsFast,
+                        AnimationSeconds = Rules.DuelAnimationSeconds,
+                        AutoStart = Rules.DuelAutoStart,
+                        AutoStartPause = Rules.DuelAutoStartPause,
                         HideSeekAutoPlaceForHuman = Rules.HideSeekAutoPlaceForHuman,
                         SameDevice = SameDevice,
                     };

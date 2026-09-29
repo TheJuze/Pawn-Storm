@@ -35,7 +35,7 @@ namespace PawnStorm.Game
                 ctx.Request.SetActor(ctx.Attacker);
                 f.Status.text = L.T("wheel.spin_prompt", attacker);
                 Button spin = Ui.Btn(L.T("wheel.spin"), null, "btn primary duel-roll", f.Panel);
-                if (!await DuelUi.CommitOrWithdraw(ctx, f, t => Ui.WaitClick(spin, t))) return DuelOutcome.Withdrawn;
+                if (!await DuelUi.StartOrWithdraw(ctx, f, spin)) return DuelOutcome.Withdrawn;
                 spin.SetEnabled(false);
             }
             else

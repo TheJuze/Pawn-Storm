@@ -41,7 +41,9 @@ namespace PawnStorm.Game
             if (!File.Exists(path)) return s;
             try
             {
-                JsonUtility.FromJsonOverwrite(File.ReadAllText(path), s);
+                string json = File.ReadAllText(path);
+                JsonUtility.FromJsonOverwrite(json, s);
+                MigrateLegacy(json, s);
             }
             catch (Exception e)
             {
@@ -50,6 +52,17 @@ namespace PawnStorm.Game
             }
             s.rules = (s.rules ?? defaultRules.Clone()).Sanitize();
             return s;
+        }
+
+        [Serializable] sealed class LegacyFile { public LegacyRules rules; }
+        [Serializable] sealed class LegacyRules { public bool AnimationsFast; }
+
+        /// <summary>Fields renamed since older files: AnimationsFast (bool, ×0.35 durations) → DuelAnimationSeconds 0.42.</summary>
+        static void MigrateLegacy(string json, UserSettings s)
+        {
+            if (s.rules == null || json.Contains("\"DuelAnimationSeconds\"")) return;
+            LegacyRules old = JsonUtility.FromJson<LegacyFile>(json)?.rules;
+            if (old != null && old.AnimationsFast) s.rules.DuelAnimationSeconds = 0.35f * RuleSet.DefaultDuelAnimation;
         }
 
         public static void Save(string path, UserSettings s)

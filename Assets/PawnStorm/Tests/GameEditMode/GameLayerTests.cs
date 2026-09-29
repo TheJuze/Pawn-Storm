@@ -64,6 +64,18 @@ namespace PawnStorm.Game.Tests
         }
 
         [Test]
+        public void LegacyFastAnimations_BecomesShorterDuelAnimation_UnlessNewFieldSaved()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path));
+            File.WriteAllText(_path, "{\"version\":1,\"rules\":{\"AnimationsFast\":true}}");
+            Assert.AreEqual(0.42f, SettingsStore.Load(_path, new RuleSet()).rules.DuelAnimationSeconds, 1e-6f);
+            File.WriteAllText(_path, "{\"version\":1,\"rules\":{\"AnimationsFast\":true,\"DuelAnimationSeconds\":0.2}}");
+            Assert.AreEqual(0.2f, SettingsStore.Load(_path, new RuleSet()).rules.DuelAnimationSeconds, 1e-6f);
+            File.WriteAllText(_path, "{\"version\":1,\"rules\":{\"AnimationsFast\":false}}");
+            Assert.AreEqual(RuleSet.DefaultDuelAnimation, SettingsStore.Load(_path, new RuleSet()).rules.DuelAnimationSeconds);
+        }
+
+        [Test]
         public void CorruptFile_FallsBackToDefaults()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path));

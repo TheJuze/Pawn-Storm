@@ -53,7 +53,7 @@ namespace PawnStorm.Game
             {
                 f.Status.text = L.T("instant.roll_prompt", UiText.SideNom(ctx.Attacker));
                 ctx.Request.SetActor(ctx.Attacker);
-                bool committed = await DuelUi.CommitOrWithdraw(ctx, f, t => Ui.WaitClick(roll, t));
+                bool committed = await DuelUi.StartOrWithdraw(ctx, f, roll);
                 if (!committed) return DuelOutcome.Withdrawn;
             }
             else

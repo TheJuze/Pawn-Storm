@@ -1147,6 +1147,26 @@ MonoBehaviour:
     m_Key: welcome.tie
     m_Metadata:
       m_Items: []
+  - m_Id: 580029430882304
+    m_Key: duel.auto_start
+    m_Metadata:
+      m_Items: []
+  - m_Id: 580029456048128
+    m_Key: settings.animation_speed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 580029456048129
+    m_Key: settings.duel_auto_start
+    m_Metadata:
+      m_Items: []
+  - m_Id: 585612989030400
+    m_Key: settings.duel_animation
+    m_Metadata:
+      m_Items: []
+  - m_Id: 585613010001920
+    m_Key: settings.duel_auto_start_pause
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
