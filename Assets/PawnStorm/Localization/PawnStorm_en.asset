@@ -63,7 +63,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192647
-    m_Localized: "\u2694 Open duel"
+    m_Localized: "\u2694 Open last duel"
     m_Metadata:
       m_Items: []
   - m_Id: 846192648
@@ -107,7 +107,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192658
-    m_Localized: '{0} offer a draw. {1}, do you accept?'
+    m_Localized: '{0} offers a draw. {1}, do you accept?'
     m_Metadata:
       m_Items: []
   - m_Id: 846192659
@@ -119,7 +119,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192661
-    m_Localized: '{0} resign.'
+    m_Localized: '{0} resigns.'
     m_Metadata:
       m_Items: []
   - m_Id: 846192662
@@ -137,7 +137,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192665
-    m_Localized: '{0} ask to take back their move. {1}, do you agree?'
+    m_Localized: '{0} asks to take back their move. {1}, do you agree?'
     m_Metadata:
       m_Items: []
   - m_Id: 846192666
@@ -187,7 +187,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192677
-    m_Localized: "pressure \xD7{0}"
+    m_Localized: pressure
     m_Metadata:
       m_Items: []
   - m_Id: 846192678
@@ -199,15 +199,15 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192680
-    m_Localized: "Tie \u2014 both pieces died!"
+    m_Localized: Tie!
     m_Metadata:
       m_Items: []
   - m_Id: 846192681
-    m_Localized: Attack repelled!
+    m_Localized: Lose!
     m_Metadata:
       m_Items: []
   - m_Id: 846192682
-    m_Localized: Attack succeeded!
+    m_Localized: Win!
     m_Metadata:
       m_Items: []
   - m_Id: 846192683
@@ -223,7 +223,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192686
-    m_Localized: "support \xD7{0}"
+    m_Localized: support
     m_Metadata:
       m_Items: []
   - m_Id: 846192687
@@ -247,7 +247,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192692
-    m_Localized: if the duel fails, {0} from {1} will die, and your king will be checkmated.
+    m_Localized: If the duel fails, {0} from {1} dies and your king is checkmated.
     m_Metadata:
       m_Items: []
   - m_Id: 846192693
@@ -279,7 +279,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192700
-    m_Localized: If the duel fails, your king will be checkmated.
+    m_Localized: If the duel fails, your king is checkmated.
     m_Metadata:
       m_Items: []
   - m_Id: 846192701
@@ -295,7 +295,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192704
-    m_Localized: '{0} from {1} will take {2} and checkmate your king.'
+    m_Localized: If the duel fails, {0} from {1} takes {2} and checkmates your king.
     m_Metadata:
       m_Items: []
   - m_Id: 846192705
@@ -307,7 +307,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192707
-    m_Localized: '{0} from {1} will take {2}, promote to {3} and checkmate your king.'
+    m_Localized: If the duel fails, {0} from {1} takes {2}, promotes to {3} and checkmates your king.
     m_Metadata:
       m_Items: []
   - m_Id: 846192708
@@ -315,7 +315,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192709
-    m_Localized: if the duel ties, {0} from {1} will die along with its opponent, and your king will be checkmated.
+    m_Localized: If the duel ties, {0} from {1} dies with its opponent and your king is checkmated.
     m_Metadata:
       m_Items: []
   - m_Id: 846192710
@@ -485,7 +485,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192751
-    m_Localized: Increment, s
+    m_Localized: Increment, seconds
     m_Metadata:
       m_Items: []
   - m_Id: 846192752
@@ -493,7 +493,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192753
-    m_Localized: Minutes
+    m_Localized: Minutes per side
     m_Metadata:
       m_Items: []
   - m_Id: 846192754
@@ -657,7 +657,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192794
-    m_Localized: Pawn Storm
+    m_Localized: Chanchess
     m_Metadata:
       m_Items: []
   - m_Id: 846192795
@@ -909,7 +909,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192857
-    m_Localized: Proportional to power
+    m_Localized: Proportional to base power, rounded down
     m_Metadata:
       m_Items: []
   - m_Id: 846192858
@@ -1163,7 +1163,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 580029430882304
-    m_Localized: Start automatically
+    m_Localized: Start duels automatically
     m_Metadata:
       m_Items: []
   - m_Id: 580029456048128
@@ -1180,6 +1180,102 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 585613010001920
     m_Localized: Auto-start pause, s
+    m_Metadata:
+      m_Items: []
+  - m_Id: 606848070705152
+    m_Localized: Details
+    m_Metadata:
+      m_Items: []
+  - m_Id: 606848095870976
+    m_Localized: Hide details
+    m_Metadata:
+      m_Items: []
+  - m_Id: 606848095870977
+    m_Localized: '{0} lose'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 606848095870978
+    m_Localized: '{0} tie'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 606848095870979
+    m_Localized: '{0} win'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 606848095870980
+    m_Localized: Custom time control
+    m_Metadata:
+      m_Items: []
+  - m_Id: 612353040179200
+    m_Localized: Duel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 612353065345024
+    m_Localized: '{0} attack'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 615496851382272
+    m_Localized: 'resilience: a weaker defender''s bonus'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 615496876548096
+    m_Localized: 'pressure: the attacker''s other pieces hitting the target'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 615496876548097
+    m_Localized: 'support: pieces defending the target'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 615496876548098
+    m_Localized: 'underdog: a weaker attacker''s bonus'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 620895063236608
+    m_Localized: Player
+    m_Metadata:
+      m_Items: []
+  - m_Id: 620895088402432
+    m_Localized: Player 2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 620895088402433
+    m_Localized: Your nickname
+    m_Metadata:
+      m_Items: []
+  - m_Id: 620895088402434
+    m_Localized: Second player (same device)
+    m_Metadata:
+      m_Items: []
+  - m_Id: 621991072620544
+    m_Localized: Tie!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 694171051483136
+    m_Localized: Back
+    m_Metadata:
+      m_Items: []
+  - m_Id: 694171076648960
+    m_Localized: "moves: {0} \xB7 duels: {1}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 694171076648961
+    m_Localized: No finished games yet.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 694171076648962
+    m_Localized: Draw
+    m_Metadata:
+      m_Items: []
+  - m_Id: 694171076648963
+    m_Localized: Loss
+    m_Metadata:
+      m_Items: []
+  - m_Id: 694171076648964
+    m_Localized: Win
+    m_Metadata:
+      m_Items: []
+  - m_Id: 694171076648965
+    m_Localized: Game history
     m_Metadata:
       m_Items: []
   references:

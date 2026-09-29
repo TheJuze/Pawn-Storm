@@ -22,8 +22,7 @@ namespace PawnStorm.Game
             var ct = ctx.Cancellation;
             float p = ctx.Chance;
             string attacker = UiText.SideNom(ctx.Attacker);
-            DuelUi.Frame f = DuelUi.Build(ctx, L.T(SharedResolver.NameKey),
-                L.T("wheel.rules", DuelUi.Pct(p), DuelUi.Pct(1f - p)));
+            DuelUi.Frame f = DuelUi.Build(ctx, L.T("wheel.rules", DuelUi.Pct(p), DuelUi.Pct(1f - p)));
 
             VisualElement holder = Ui.El("wheel-holder", f.Body);
             Ui.Lbl("▼", "wheel-pointer", holder);

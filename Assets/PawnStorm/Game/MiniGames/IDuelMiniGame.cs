@@ -25,6 +25,8 @@ namespace PawnStorm.Game
         /// <summary>Empty full-screen layer the mini-game builds its UI into; removed afterwards.</summary>
         public VisualElement Root;
         public GameAssets Assets;
+        /// <summary>The screen's dialogs: pointer tooltips above the duel window.</summary>
+        public Dialogs Dialogs;
         public CancellationToken Cancellation;
 
         public DuelBreakdown Breakdown => Request.Breakdown;
@@ -37,8 +39,8 @@ namespace PawnStorm.Game
         public bool DefenderIsHuman => Request.DefenderKind == PlayerKind.Human;
         /// <summary>Animation time multiplier: 1 = normal, 0 = instant (RuleSet.DuelAnimationSeconds relative to its default).</summary>
         public float Speed => Request.AnimationSeconds / RuleSet.DefaultDuelAnimation;
-        /// <summary>Saves the auto-start choice made in the duel window (settings and the running game).</summary>
-        public System.Action<bool> AutoStartChanged;
+        /// <summary>Whose win / tie / lose the window shows: the human, or the attacker when both or neither are human.</summary>
+        public Side Me => !AttackerIsHuman && DefenderIsHuman ? Defender : Attacker;
 
         /// <summary>Only a human attacker may call the attack off, and only before committing.</summary>
         public bool CanWithdraw => AttackerIsHuman;

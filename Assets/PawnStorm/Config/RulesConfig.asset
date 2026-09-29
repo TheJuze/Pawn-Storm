@@ -20,21 +20,24 @@ MonoBehaviour:
     QueenPower: 9
     KingAttackPower: 4
     UnderdogK: 0.5
+    DefenderUnderdogK: 0.5
     DefenderSupportPerPiece: 1
     DefenderSupportCap: 3
     PressurePerPiece: 1
     PressureCap: 3
-    SupportMode: 0
-    SupportFactor: 0.25
+    SupportMode: 1
+    SupportFactor: 0.5
     IgnorePinsForSupport: 1
     MinChance: 0.05
     FailedAttackOutcome: 0
-    RiskyCapturePolicy: 0
+    RiskyCapturePolicy: 2
     CheckEscapeRule: 0
     MiniGameMode: 0
     MiniGameId: instant
     HideSeekAutoPlaceForHuman: 0
-    AnimationsFast: 0
+    DuelAnimationSeconds: 1.2
+    DuelAutoStart: 0
+    DuelAutoStartPause: 0.6
     ClockDuringDuel: 0
     TakebackDuelPolicy: 0
     TakebackLimitVsAI: -1

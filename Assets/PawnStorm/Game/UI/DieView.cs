@@ -6,7 +6,7 @@ namespace PawnStorm.Game
     /// <summary>
     /// A tabletop-style die drawn with Painter2D: the silhouette follows the number of sides like real dice
     /// (d2 coin, d4 triangle, d6 square, d8 diamond, d10 kite, d12 pentagon, d20 and up hexagon with a facet),
-    /// the rolled number in the middle and "dN" underneath.
+    /// the rolled number in the middle.
     /// </summary>
     public sealed class DieView : VisualElement
     {
@@ -24,7 +24,6 @@ namespace PawnStorm.Game
             _face = Ui.El("die-face", this);
             _face.generateVisualContent += Draw;
             _value = Ui.Lbl("?", "die-value", _face);
-            Ui.Lbl("d" + sides, "die-caption", this);
             SetTone(tone);
         }
 

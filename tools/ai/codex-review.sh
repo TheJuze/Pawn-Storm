@@ -28,7 +28,7 @@ mkdir -p "$OUT_DIR"
     git --no-pager diff "$BASE" -- "${PATHS[@]}" ':(exclude)*.meta'
   fi
   git ls-files --others --exclude-standard -- "${PATHS[@]}" \
-    | grep -v '\.meta$' \
+    | { grep -v '\.meta$' || true; } \
     | while read -r f; do git --no-pager diff --no-index /dev/null "$f" || true; done
 } > "$OUT_DIR/change.diff"
 

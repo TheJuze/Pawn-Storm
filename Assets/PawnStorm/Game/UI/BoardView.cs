@@ -483,6 +483,7 @@ namespace PawnStorm.Game
             if (key == _capturedKey) return;
             _capturedKey = key;
             _captured.Clear();
+            _captured.EnableInClassList("black", capturedSide == Side.Black);
             foreach (var (type, count) in captured)
             {
                 VisualElement group = Ui.El("captured-group", _captured);

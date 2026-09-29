@@ -76,6 +76,91 @@ namespace PawnStorm.Game.Tests
         }
 
         [Test]
+        public void Version1_OldSupportDefault_BecomesHalfPowerProportional_ButTweaksStay()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path));
+            File.WriteAllText(_path, "{\"version\":1,\"rules\":{\"SupportMode\":0,\"SupportFactor\":0.25}}");
+            var s = SettingsStore.Load(_path, new RuleSet());
+            Assert.AreEqual(SupportMode.Proportional, s.rules.SupportMode);
+            Assert.AreEqual(0.5f, s.rules.SupportFactor);
+            Assert.AreEqual(SettingsStore.CurrentVersion, s.version);
+
+            File.WriteAllText(_path, "{\"version\":1,\"rules\":{\"SupportMode\":0,\"SupportFactor\":0.3}}");
+            Assert.AreEqual(SupportMode.Flat, SettingsStore.Load(_path, new RuleSet()).rules.SupportMode, "a player's own tweak is kept");
+            File.WriteAllText(_path, "{\"version\":1,\"rules\":{\"SupportMode\":0,\"SupportFactor\":0.25,\"DefenderSupportPerPiece\":2.0}}");
+            Assert.AreEqual(SupportMode.Flat, SettingsStore.Load(_path, new RuleSet()).rules.SupportMode, "tuned flat values are kept");
+            File.WriteAllText(_path, "{\"version\":2,\"rules\":{\"SupportMode\":0,\"SupportFactor\":0.25}}");
+            Assert.AreEqual(SupportMode.Flat, SettingsStore.Load(_path, new RuleSet()).rules.SupportMode, "flat chosen after the change is kept");
+        }
+
+        [Test]
+        public void BeforeVersion3_OldWarnMateDefault_BecomesForbidCheck_ButAllowStays()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path));
+            File.WriteAllText(_path, "{\"version\":2,\"rules\":{\"RiskyCapturePolicy\":0}}");
+            Assert.AreEqual(RiskyCapturePolicy.ForbidCheck, SettingsStore.Load(_path, new RuleSet()).rules.RiskyCapturePolicy);
+            File.WriteAllText(_path, "{\"version\":2,\"rules\":{\"RiskyCapturePolicy\":1}}");
+            Assert.AreEqual(RiskyCapturePolicy.Allow, SettingsStore.Load(_path, new RuleSet()).rules.RiskyCapturePolicy);
+            File.WriteAllText(_path, "{\"version\":3,\"rules\":{\"RiskyCapturePolicy\":0}}");
+            Assert.AreEqual(RiskyCapturePolicy.WarnMate, SettingsStore.Load(_path, new RuleSet()).rules.RiskyCapturePolicy, "chosen after the change");
+        }
+
+        [Test]
+        public void LegacyCustomMinutes_BecomeCustomSeconds_UnlessNewFieldSaved()
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path));
+            File.WriteAllText(_path, "{\"version\":2,\"customMinutes\":12}");
+            Assert.AreEqual(720, SettingsStore.Load(_path, new RuleSet()).customSeconds);
+            File.WriteAllText(_path, "{\"version\":2,\"customMinutes\":12,\"customSeconds\":30}");
+            Assert.AreEqual(30, SettingsStore.Load(_path, new RuleSet()).customSeconds);
+        }
+
+        [Test]
+        public void Rename_CopiesSettingsFromOldProductFolder_OnlyWhenMissing()
+        {
+            string company = Path.Combine(Path.GetTempPath(), "chanchess_test_" + System.Guid.NewGuid().ToString("N"));
+            string oldFile = Path.Combine(company, SettingsStore.OldProductFolder, "settings.json");
+            string newFile = Path.Combine(company, "Chanchess", "settings.json");
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(oldFile));
+                File.WriteAllText(oldFile, "{\"sound\":false}");
+                SettingsStore.CopyFromOldProductFolder(newFile);
+                Assert.IsFalse(SettingsStore.Load(newFile, new RuleSet()).sound, "copied");
+                Assert.IsTrue(File.Exists(oldFile), "the old file is kept");
+
+                File.WriteAllText(oldFile, "{\"sound\":true,\"coordinates\":false}");
+                SettingsStore.CopyFromOldProductFolder(newFile);
+                Assert.IsTrue(SettingsStore.Load(newFile, new RuleSet()).coordinates, "an existing file is not overwritten");
+            }
+            finally { Directory.Delete(company, true); }
+        }
+
+        [Test]
+        public void History_NewestFirst_KeepsTheLast100_LoadsTheGame()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "chanchess_history_" + System.Guid.NewGuid().ToString("N"));
+            try
+            {
+                var store = new GameHistoryStore(dir);
+                var start = new System.DateTime(2026, 1, 1, 12, 0, 0);
+                for (int i = 0; i < GameHistoryStore.Limit + 2; i++)
+                {
+                    var g = new GameRecord(new RuleSet());
+                    g.Play(g.Match.LegalMoves.First(m => m.ToUci() == "e2e4"));
+                    g.Finish(GameStatus.Draw(GameEndReason.DrawAgreement));
+                    store.Save(Pgn.Write(g, new PgnInfo { White = "W" + i, Black = "B" }), start.AddMinutes(i));
+                }
+
+                var list = store.List();
+                Assert.AreEqual(GameHistoryStore.Limit, list.Count, "the oldest games are dropped");
+                Assert.AreEqual("W" + (GameHistoryStore.Limit + 1), list[0].Header.White, "newest first");
+                Assert.AreEqual(1, store.Load(list[0]).Record.Turns.Count);
+            }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+        }
+
+        [Test]
         public void CorruptFile_FallsBackToDefaults()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path));

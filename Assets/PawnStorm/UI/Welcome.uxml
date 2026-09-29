@@ -3,7 +3,7 @@
     <!-- First-launch intro. Code (WelcomeScreen.cs) looks up: fail-text, start. -->
     <ui:VisualElement class="app menu-screen">
         <ui:VisualElement class="menu-card welcome-card">
-            <ui:Label text="Pawn Storm" class="menu-title" />
+            <ui:Label text="Chanchess" class="menu-title" />
             <ui:Label text="chess where every capture is a duel" class="menu-subtitle">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.subtitle" />

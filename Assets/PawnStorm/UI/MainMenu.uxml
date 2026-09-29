@@ -1,11 +1,11 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
     <Style src="PawnStorm.uss" />
-    <!-- Main menu. Code (MainMenuScreen.cs) looks up: time-chips (filled from TimeControl.Presets), custom-tc,
-         custom-minutes, custom-increment, color-chips (3 buttons: white, black, random), level-chips (3 buttons),
-         play-ai, play-hotseat, how-to-play, settings, quit. -->
+    <!-- Main menu. Code (MainMenuScreen.cs) looks up: time-chips (filled from TimeControl.Presets), custom-tc (moved
+         into the "Custom" chip's window), custom-minutes, custom-increment (chips filled by code), color-chips (3 buttons: white, black, random), level-chips (3 buttons),
+         play-ai, play-hotseat, history, how-to-play, settings, quit. -->
     <ui:VisualElement class="app menu-screen">
         <ui:VisualElement class="menu-card">
-            <ui:Label text="Pawn Storm" class="menu-title" />
+            <ui:Label text="Chanchess" class="menu-title" />
             <ui:Label text="chess where every capture is a duel" class="menu-subtitle">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.subtitle" />
@@ -18,17 +18,20 @@
                 </Bindings>
             </ui:Label>
             <ui:ToggleButtonGroup name="time-chips" class="chips" />
+            <!-- Custom time window: a chip per value; code fills the chips from TimeControl.CustomBaseSeconds / CustomIncrements. -->
             <ui:VisualElement name="custom-tc" class="custom-tc">
-                <ui:IntegerField name="custom-minutes" label="Minutes" value="7">
+                <ui:Label text="Minutes per side" class="custom-tc-label">
                     <Bindings>
-                        <UnityEngine.Localization.LocalizedString property="label" table="PawnStorm" entry="menu.minutes" />
+                        <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.minutes" />
                     </Bindings>
-                </ui:IntegerField>
-                <ui:IntegerField name="custom-increment" label="Increment, s" value="3">
+                </ui:Label>
+                <ui:ToggleButtonGroup name="custom-minutes" class="chips" />
+                <ui:Label text="Increment, seconds" class="custom-tc-label">
                     <Bindings>
-                        <UnityEngine.Localization.LocalizedString property="label" table="PawnStorm" entry="menu.increment" />
+                        <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.increment" />
                     </Bindings>
-                </ui:IntegerField>
+                </ui:Label>
+                <ui:ToggleButtonGroup name="custom-increment" class="chips" />
             </ui:VisualElement>
 
             <ui:Label text="Vs AI: your colour and level" class="menu-section">
@@ -70,6 +73,11 @@
             <ui:Button name="play-hotseat" text="Two players, one device" class="btn primary menu-btn">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.play_hotseat" />
+                </Bindings>
+            </ui:Button>
+            <ui:Button name="history" text="Game history" class="btn menu-btn">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="history.title" />
                 </Bindings>
             </ui:Button>
             <ui:Button name="how-to-play" text="How to play" class="btn menu-btn">

@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 namespace PawnStorm.Game
 {
-    /// <summary>Shared pieces of every mini-game screen: header with the visual breakdown, withdraw, result, "pass the device".</summary>
+    /// <summary>Shared pieces of every mini-game screen: title, the breakdown under "Details", withdraw ×, result, "pass the device".</summary>
     public static class DuelUi
     {
         public sealed class Frame
@@ -15,30 +15,44 @@ namespace PawnStorm.Game
             public VisualElement Panel;
             public VisualElement Body;
             public Label Status;
-            /// <summary>Withdraw button: visible while a human attacker has not committed yet.</summary>
-            public Button Withdraw;
-            /// <summary>× in the corner: the same withdrawal.</summary>
+            /// <summary>× in the corner: withdraws the attack (as Esc) while a human attacker has not committed yet.</summary>
             public Button Close;
         }
 
-        /// <param name="showOdds">False when the mini-game shows the odds itself (the dice legend).</param>
-        public static Frame Build(DuelContext ctx, string gameName, string rules, bool showOdds = true)
+        /// <param name="matchupAbove">False when the mini-game places the attacker ⚔ defender pieces itself (the dice row).</param>
+        public static Frame Build(DuelContext ctx, string rules, bool matchupAbove = true)
         {
             var f = new Frame { Panel = Ui.El("duel-panel", ctx.Root) };
             f.Close = Ui.Btn("×", ctx.RequestWithdraw, "duel-close", f.Panel);
             f.Close.tooltip = L.T("duel.withdraw_esc");
-            Ui.Lbl(L.T("duel.title_live", gameName), "duel-title", f.Panel);
-            f.Panel.Add(BreakdownView.Build(ctx.Assets, ctx.Breakdown, ctx.Attacker, ctx.Odds, showOdds: showOdds));
-            if (!string.IsNullOrEmpty(rules)) Ui.Lbl(rules, "duel-rules", f.Panel);
+            // Same layout as the history's duel window (DuelReplayView): title, the game, the result, then "Details".
+            Ui.Lbl(L.T("duel.title"), "duel-title", f.Panel);
+            if (matchupAbove) f.Panel.Add(BreakdownView.Matchup(ctx.Assets, ctx.Breakdown, ctx.Attacker));
             f.Body = Ui.El("duel-body", f.Panel);
             f.Status = Ui.Lbl("", "duel-status", f.Panel);
-            f.Withdraw = Ui.Btn(L.T("duel.withdraw_esc"), ctx.RequestWithdraw, "btn duel-withdraw", f.Panel);
-            f.Withdraw.style.display = ctx.CanWithdraw ? DisplayStyle.Flex : DisplayStyle.None;
-            f.Close.style.display = f.Withdraw.style.display;
+            VisualElement details = Details(f.Panel);
+            if (!string.IsNullOrEmpty(rules)) Ui.Lbl(rules, "duel-rules", details);
+            details.Add(BreakdownView.Build(ctx.Assets, ctx.Breakdown, ctx.Attacker, ctx.Odds, ctx.Me, ctx.Dialogs));
+            f.Close.style.display = ctx.CanWithdraw ? DisplayStyle.Flex : DisplayStyle.None;
             return f;
         }
 
         public static string Pct(float p) => Mathf.RoundToInt(p * 100f) + "%";
+
+        /// <summary>A "Details" / "Hide details" button in <paramref name="parent"/>; returns the hidden container it opens.</summary>
+        public static VisualElement Details(VisualElement parent)
+        {
+            Button toggle = Ui.Btn(L.T("duel.details"), null, "btn duel-details", parent);
+            VisualElement details = Ui.El("duel-details-body", parent);
+            details.style.display = DisplayStyle.None;
+            toggle.clicked += () =>
+            {
+                bool show = details.style.display == DisplayStyle.None;
+                details.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+                toggle.text = L.T(show ? "duel.details_hide" : "duel.details");
+            };
+            return details;
+        }
 
         /// <summary>
         /// Waits for the attacker's commitment (<paramref name="commit"/>) or a withdrawal, whichever comes first.
@@ -71,35 +85,20 @@ namespace PawnStorm.Game
         }
 
         /// <summary>
-        /// The attacker's start of the duel: <paramref name="start"/> clicked or, with auto-start ticked, the auto-start
-        /// pause (time to withdraw with Esc or to untick auto-start).
-        /// Adds the auto-start checkbox, which also saves the choice for later duels. Returns false if the attacker withdrew.
+        /// The attacker's start of the duel: <paramref name="start"/> clicked or, with auto-start on (the checkbox
+        /// by the move list), the auto-start pause (time to withdraw with Esc). Returns false if the attacker withdrew.
         /// </summary>
         public static Task<bool> StartOrWithdraw(DuelContext ctx, Frame f, Button start) =>
-            CommitOrWithdraw(ctx, f, t => WaitStart(ctx, f, start, t));
+            CommitOrWithdraw(ctx, f, t => WaitStart(ctx, start, t));
 
-        static async Task WaitStart(DuelContext ctx, Frame f, Button start, CancellationToken ct)
+        static async Task WaitStart(DuelContext ctx, Button start, CancellationToken ct)
         {
             var go = new TaskCompletionSource<bool>();
-            IVisualElementScheduledItem timer = null;
-            void Arm(bool on)
-            {
-                timer?.Pause();
-                timer = on ? start.schedule.Execute(() => go.TrySetResult(true)).StartingIn((long)(ctx.Request.AutoStartPause * 1000f)) : null;
-            }
-            var auto = new Toggle(L.T("duel.auto_start")) { value = ctx.Request.AutoStart };
-            auto.AddToClassList("duel-autostart");
-            auto.RegisterValueChangedCallback(e =>
-            {
-                ctx.Request.AutoStart = e.newValue;
-                ctx.AutoStartChanged?.Invoke(e.newValue);
-                if (!go.Task.IsCompleted) Arm(e.newValue);
-            });
-            f.Panel.Add(auto);
-
+            IVisualElementScheduledItem timer = ctx.Request.AutoStart
+                ? start.schedule.Execute(() => go.TrySetResult(true)).StartingIn((long)(ctx.Request.AutoStartPause * 1000f))
+                : null;
             void Clicked() => go.TrySetResult(true);
             start.clicked += Clicked;
-            Arm(ctx.Request.AutoStart);
             try
             {
                 using (ct.Register(() => go.TrySetCanceled()))
@@ -112,11 +111,18 @@ namespace PawnStorm.Game
             }
         }
 
-        public static void Committed(Frame f)
+        public static void Committed(Frame f) => f.Close.style.display = DisplayStyle.None;
+
+        /// <summary>"Win! 80%": the verdict as <paramref name="me"/> sees it, and how likely it was.</summary>
+        public static string ResultText(DuelVerdict verdict, DuelOdds odds, Side attacker, Side me)
         {
-            f.Withdraw.style.display = DisplayStyle.None;
-            f.Close.style.display = DisplayStyle.None;
+            float p = verdict == DuelVerdict.Draw ? odds.Draw : verdict == DuelVerdict.Success ? odds.Success : odds.Fail;
+            return $"{L.T("duel.result." + ResultClass(verdict, attacker, me))} {BreakdownView.Pct(p)}";
         }
+
+        /// <summary>"win" / "lose" / "tie" style of a verdict as <paramref name="me"/> sees it.</summary>
+        public static string ResultClass(DuelVerdict verdict, Side attacker, Side me) =>
+            verdict == DuelVerdict.Draw ? "tie" : (verdict == DuelVerdict.Success) == (me == attacker) ? "win" : "lose";
 
         /// <summary>How long the result stays on screen before the board shows it.</summary>
         public const float ResultPause = 2.4f;
@@ -124,20 +130,14 @@ namespace PawnStorm.Game
         public static Task<DuelOutcome> Finish(DuelContext ctx, Frame f, bool win) =>
             Finish(ctx, f, win ? DuelVerdict.Success : DuelVerdict.Fail);
 
-        /// <param name="detail">Optional line above the verdict, e.g. the dice rolled.</param>
+        /// <param name="detail">Optional line above the verdict (e.g. the card drawn), also kept in the duel's record.</param>
         public static async Task<DuelOutcome> Finish(DuelContext ctx, Frame f, DuelVerdict verdict, string detail = null)
         {
             Committed(f);
-            bool win = verdict == DuelVerdict.Success;
-            string head = L.T(verdict == DuelVerdict.Draw ? "duel.result.draw" : win ? "duel.result.win" : "duel.result.lose");
-            f.Status.text = string.IsNullOrEmpty(detail) ? head : detail + "\n" + head;
+            string result = ResultText(verdict, ctx.Odds, ctx.Attacker, ctx.Me);
+            f.Status.text = string.IsNullOrEmpty(detail) ? result : detail + "\n" + result;
             if (detail != null) ctx.Request.Trace.Detail = detail;
-            if (verdict == DuelVerdict.Draw) f.Status.AddToClassList("tie");
-            else
-            {
-                bool playerWon = ctx.AttackerIsHuman || !ctx.DefenderIsHuman ? win : !win;
-                f.Status.AddToClassList(playerWon ? "win" : "lose");
-            }
+            f.Status.AddToClassList(ResultClass(verdict, ctx.Attacker, ctx.Me));
             await Ui.Delay(ResultPause * ctx.Speed, ctx.Cancellation);
             return new DuelOutcome(verdict);
         }

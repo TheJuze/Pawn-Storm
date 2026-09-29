@@ -563,18 +563,21 @@ namespace PawnStorm.Core.Tests
             StringAssert.Contains(square, why);
             StringAssert.Contains("check", why);
             StringAssert.Contains("risky", why);
-            Assert.IsNull(Why(Screenshot5, uci), "default rule: a check after a failed duel is allowed");
+            Assert.AreEqual(why, Why(Screenshot5, uci), "default rule forbids it too");
+            Assert.IsNull(Why(Screenshot5, uci, new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.WarnMate }), "WarnMate: a check after a failed duel is allowed");
             Assert.IsNull(Why(Screenshot5, uci, new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.Allow }));
         }
 
         [Test]
-        public void DefaultRule_MateRiskIsLegal_WithWarningText()
+        public void WarnMate_MateRiskIsLegal_WithWarningText()
         {
             const string fen = "k4r2/8/8/8/8/8/6PP/5R1K w - - 0 1";
-            Assert.IsNull(Why(fen, "f1f8"), "legal by default");
+            var warnMate = new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.WarnMate };
+            Assert.IsNull(Why(fen, "f1f8", warnMate), "legal under WarnMate");
+            Assert.IsNotNull(Why(fen, "f1f8"), "forbidden by default");
             var pos = Fen.Parse(fen);
-            Move rxf8 = LegalMoves.Generate(pos, new RuleSet()).Single(m => m.ToUci() == "f1f8");
-            Msg warningMsg = LegalityExplainer.MateWarning(pos, rxf8, new RuleSet());
+            Move rxf8 = LegalMoves.Generate(pos, warnMate).Single(m => m.ToUci() == "f1f8");
+            Msg warningMsg = LegalityExplainer.MateWarning(pos, rxf8, warnMate);
             string warning = MsgTestUtil.Flat(warningMsg);
             StringAssert.Contains("f1", warning);
             StringAssert.Contains("mate", warning);
