@@ -11,14 +11,18 @@ using UnityEngine.UIElements;
 
 namespace PawnStorm.Game
 {
-    /// <summary>Entry point on the scene's UIDocument: owns the current screen and ticks it.</summary>
-    [RequireComponent(typeof(UIDocument), typeof(Sfx))]
+    /// <summary>Entry point on the scene's PanelRenderer: owns the current screen and ticks it.</summary>
+    [RequireComponent(typeof(PanelRenderer), typeof(Sfx))]
     public sealed class AppRoot : MonoBehaviour
     {
         [SerializeField] GameAssets assets;
 
-        UIDocument _doc;
+        PanelRenderer _panel;
+        /// <summary>The panel's root element; null until the PanelRenderer has built its UI.</summary>
+        VisualElement _root;
         IScreen _screen;
+        /// <summary>Creates the screen shown now; used again when the panel is rebuilt.</summary>
+        Func<IScreen> _createScreen;
 
         public GameAssets Assets => assets;
         public Sfx Sfx { get; private set; }
@@ -39,7 +43,8 @@ namespace PawnStorm.Game
                 enabled = false;
                 return;
             }
-            _doc = GetComponent<UIDocument>();
+            _panel = GetComponent<PanelRenderer>();
+            _panel.RegisterUIReloadCallback(OnUIReload);
             Sfx = GetComponent<Sfx>();
             StartCoroutine(Boot());
         }
@@ -51,23 +56,52 @@ namespace PawnStorm.Game
             ApplyLocale();
             yield return L.Load();
             Sfx.Enabled = Settings.sound;
-            VisualElement root = _doc.rootVisualElement;
+            while (_root == null) yield return null;
+            if (Settings.welcomeSeen) ShowMainMenu();
+            else ShowWelcome();
+        }
+
+        /// <summary>
+        /// Called by the PanelRenderer when the callback is registered and each time it rebuilds the panel (a UXML/USS
+        /// live reload in the Editor, a Panel Settings change). A rebuild releases every element of the old tree, so
+        /// the current screen is created anew; a game screen starts a new game with the same settings.
+        /// </summary>
+        void OnUIReload(PanelRenderer panel, VisualElement root, int version)
+        {
+            _root = root;
             if (assets.styles != null && !root.styleSheets.Contains(assets.styles)) root.styleSheets.Add(assets.styles);
             if (assets.font != null) root.style.unityFontDefinition = FontDefinition.FromSDFFont(assets.font);
             root.AddToClassList("app");
-            ShowMainMenu();
+            if (_createScreen != null) Show(_createScreen);
         }
 
         void OnDisable()
         {
+            if (_panel != null) _panel.UnregisterUIReloadCallback(OnUIReload);
+            StopAllCoroutines(); // boot or a language switch must not show a screen while disabled
+            _screen?.Root.RemoveFromHierarchy(); // the panel may stay up; its buttons must not reach this AppRoot
+            _root = null;
+            _createScreen = null;
             _screen?.Dispose();
             _screen = null;
         }
 
         void Update() => _screen?.Tick();
 
-        /// <summary>Rules for a new game: the user's saved rules.</summary>
-        public RuleSet CreateRules() => Settings.rules.Clone();
+        /// <summary>
+        /// Rules for a new game: the user's saved rules. Outside developer mode duels are always the dice
+        /// (the other mini-games are not released yet).
+        /// </summary>
+        public RuleSet CreateRules()
+        {
+            RuleSet r = Settings.rules.Clone();
+            if (!Settings.devMode)
+            {
+                r.MiniGameMode = MiniGameMode.Specific;
+                r.MiniGameId = InstantResolver.IdValue;
+            }
+            return r;
+        }
 
         /// <summary>Factory defaults from the RulesConfig asset.</summary>
         public RuleSet CreateDefaultRules() => assets.rules != null ? assets.rules.CreateRules() : new RuleSet();
@@ -85,7 +119,7 @@ namespace PawnStorm.Game
             catch (System.Exception e) { Debug.LogException(e); }
         }
 
-        /// <summary>Available UI languages as (locale code, native name), in a fixed order.</summary>
+        /// <summary>Available UI languages, in the order of the Localization settings.</summary>
         public IEnumerable<Locale> Languages => LocalizationSettings.AvailableLocales.Locales;
 
         /// <summary>Switches the UI language and saves it; <paramref name="onReady"/> runs once the new strings are loaded.</summary>
@@ -103,31 +137,34 @@ namespace PawnStorm.Game
             onReady?.Invoke();
         }
 
+        /// <summary>
+        /// Applies the language the player chose. Without one, the locale picked at startup by the Localization
+        /// settings' selectors (-language= argument, then the system language, then English) stays.
+        /// </summary>
         void ApplyLocale()
         {
-            string code = string.IsNullOrEmpty(Settings.language)
-                ? (Application.systemLanguage == SystemLanguage.Russian ? "ru" : "en")
-                : Settings.language;
-            Locale locale = LocalizationSettings.AvailableLocales.Locales.FirstOrDefault(l => l.Identifier.Code == code)
-                             ?? LocalizationSettings.AvailableLocales.Locales.FirstOrDefault();
+            if (string.IsNullOrEmpty(Settings.language)) return;
+            Locale locale = LocalizationSettings.AvailableLocales.Locales.FirstOrDefault(l => l.Identifier.Code == Settings.language);
             if (locale != null) LocalizationSettings.SelectedLocale = locale;
         }
 
-        public void ShowMainMenu() => Show(new MainMenuScreen(this));
+        public void ShowMainMenu() => Show(() => new MainMenuScreen(this));
 
-        public void ShowSettings() => Show(new SettingsScreen(this));
+        public void ShowWelcome() => Show(() => new WelcomeScreen(this));
 
-        public void StartGame(GameConfig config) => Show(new GameScreen(this, config));
+        public void ShowSettings() => Show(() => new SettingsScreen(this));
 
-        void Show(IScreen screen)
+        public void StartGame(GameConfig config) => Show(() => new GameScreen(this, config));
+
+        void Show(Func<IScreen> create)
         {
             IScreen old = _screen;
             _screen = null;
             old?.Dispose();
-            VisualElement root = _doc.rootVisualElement;
-            root.Clear();
-            _screen = screen;
-            root.Add(screen.Root);
+            _root.Clear();
+            _createScreen = create;
+            _screen = create();
+            _root.Add(_screen.Root);
         }
     }
 }

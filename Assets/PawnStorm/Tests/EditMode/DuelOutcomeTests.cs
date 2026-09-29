@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace PawnStorm.Core.Tests
 {
-    /// <summary>Failed-attack outcomes and every special case of WinnerTakesSquare (spec "Особые случаи").</summary>
+    /// <summary>Failed-attack outcomes and every special case of WinnerTakesSquare (spec "WinnerTakesSquare special cases").</summary>
     public class DuelOutcomeTests
     {
         static Match NewMatch(string fen, RuleSet r = null) => new Match(r ?? new RuleSet(), Fen.Parse(fen));

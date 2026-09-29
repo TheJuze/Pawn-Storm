@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace PawnStorm.Game
 {
     /// <summary>
-    /// "Карты": 20 face-down cards, round(P·20) swords and the rest shields, shuffled at random;
+    /// "Cards": 20 face-down cards, round(P·20) swords and the rest shields, shuffled at random;
     /// the attacker draws one. Sword → attack wins. The shuffle makes P(win) = swords/20 for any pick.
     /// </summary>
     public sealed class CardsMiniGame : MonoBehaviour, IDuelMiniGame

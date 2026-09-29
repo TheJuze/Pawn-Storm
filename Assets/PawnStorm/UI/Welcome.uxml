@@ -1,0 +1,56 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="PawnStorm.uss" />
+    <!-- First-launch intro. Code (WelcomeScreen.cs) looks up: fail-text, start. -->
+    <ui:VisualElement class="app menu-screen">
+        <ui:VisualElement class="menu-card welcome-card">
+            <ui:Label text="Pawn Storm" class="menu-title" />
+            <ui:Label text="chess where every capture is a duel" class="menu-subtitle">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.subtitle" />
+                </Bindings>
+            </ui:Label>
+            <ui:VisualElement class="welcome-point">
+                <ui:VisualElement class="welcome-icon">
+                    <ui:VisualElement class="welcome-piece" />
+                </ui:VisualElement>
+                <ui:Label text="Regular chess: the same pieces and moves, checkmate wins." class="welcome-text">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="welcome.chess" />
+                    </Bindings>
+                </ui:Label>
+            </ui:VisualElement>
+            <ui:VisualElement class="welcome-point">
+                <ui:VisualElement class="welcome-icon">
+                    <ui:Label text="⚔" class="welcome-glyph" />
+                </ui:VisualElement>
+                <ui:Label text="But a capture isn't guaranteed — it's a duel. Win it and the piece is yours." class="welcome-text">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="welcome.duel" />
+                    </Bindings>
+                </ui:Label>
+            </ui:VisualElement>
+            <ui:VisualElement class="welcome-point">
+                <ui:VisualElement class="welcome-icon">
+                    <ui:Label text="🛡" class="welcome-glyph" />
+                </ui:VisualElement>
+                <ui:Label text="The odds depend on piece power and on who is nearby: defenders protect, your pieces add pressure. Select a piece to see the chance on each target." class="welcome-text">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="welcome.odds" />
+                    </Bindings>
+                </ui:Label>
+            </ui:VisualElement>
+            <ui:VisualElement class="welcome-point">
+                <ui:VisualElement class="welcome-icon">
+                    <ui:Label text="✖" class="welcome-glyph" />
+                </ui:VisualElement>
+                <!-- Filled by code from the player's rules (failure outcome, ties, check capture). -->
+                <ui:Label name="fail-text" text="Lose the duel and your attacker dies, while the defender takes its square. A tie kills both pieces. A piece giving check is captured without a duel." class="welcome-text" />
+            </ui:VisualElement>
+            <ui:Button name="start" text="Got it, let's play" class="btn primary menu-btn">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="welcome.start" />
+                </Bindings>
+            </ui:Button>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

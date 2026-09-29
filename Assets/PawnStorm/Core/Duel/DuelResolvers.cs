@@ -34,7 +34,7 @@ namespace PawnStorm.Core
     }
 
     /// <summary>
-    /// "Мгновенно": dice with ⌈final power⌉ + 1 sides (at least a d2). The attacker rolls two and keeps the higher
+    /// "Instant": dice with ⌈final power⌉ + 1 sides (at least a d2). The attacker rolls two and keeps the higher
     /// (advantage), the defender rolls one. Higher value wins;
     /// equal rolls are a tie that kills both pieces. A king can never die, so ties in a king's attack are rerolled.
     /// Minimum chance: if the weaker side would win less often than MinChance, its die grows until it does.

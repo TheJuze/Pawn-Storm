@@ -1082,6 +1082,86 @@ MonoBehaviour:
     m_Localized: Duels won
     m_Metadata:
       m_Items: []
+  - m_Id: 545114119200768
+    m_Localized: How to play
+    m_Metadata:
+      m_Items: []
+  - m_Id: 545114148560896
+    m_Localized: 'Chaos: a big bonus for the weaker piece and no risk warnings.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 545114148560897
+    m_Localized: "Gentle: a failed attack bounces back \u2014 the piece survives, the move is spent."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 545114148560898
+    m_Localized: 'Harsh: a losing attacker dies, and even capturing a checking piece takes a duel.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 545114148560899
+    m_Localized: 'Standard: a losing attacker dies and the defender takes its square.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 545114148560900
+    m_Localized: 'Developer mode: all parameters'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 545114148560901
+    m_Localized: Custom rules
+    m_Metadata:
+      m_Items: []
+  - m_Id: 545114152755200
+    m_Localized: Game
+    m_Metadata:
+      m_Items: []
+  - m_Id: 545114152755201
+    m_Localized: 'Regular chess: the same pieces and moves, checkmate wins.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 545114152755202
+    m_Localized: "But a capture isn't guaranteed \u2014 it's a duel. Win it and the piece is yours."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 545114152755203
+    m_Localized: Lose the duel and your attacker dies, while the defender takes its square. A piece giving check is captured without a duel.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 545114152755204
+    m_Localized: 'The odds depend on piece power and on who is nearby: defenders protect, your pieces add pressure. Select a piece to see the chance on each target.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 545114152755205
+    m_Localized: Got it, let's play
+    m_Metadata:
+      m_Items: []
+  - m_Id: 546096194510848
+    m_Localized: A piece giving check is captured without a duel.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 546096215482368
+    m_Localized: "Even a piece giving check is captured through a duel \u2014 if it fails, you move again."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 546096215482369
+    m_Localized: Lose the duel and your attacker dies.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 546096215482370
+    m_Localized: 'Lose the duel and the attack bounces back: the piece survives, but the move is spent.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 546096215482371
+    m_Localized: Lose the duel and your attacker dies, while the defender takes its square.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 546096215482372
+    m_Localized: "Lose the duel and your attacker is wounded (\u22121 power)."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 551299325091840
+    m_Localized: A tie kills both pieces.
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

@@ -16,6 +16,10 @@ namespace PawnStorm.Game
         public FontAsset font;
         public FontAsset boldFont;
         public StyleSheet styles;
+        [Header("Screen layouts (edit in UI Builder)")]
+        public VisualTreeAsset welcomeScreen;
+        public VisualTreeAsset mainMenuScreen;
+        public VisualTreeAsset settingsScreen;
         public RulesConfig rules;
         public MiniGameRegistry miniGames;
 

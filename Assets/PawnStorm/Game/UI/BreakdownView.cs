@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace PawnStorm.Game
 {
     /// <summary>
-    /// Visual duel breakdown: piece icons, ⚡ underdog bonus, 🔰 defender's underdog bonus (стойкость), 🛡 support, ⚔ pressure,
+    /// Visual duel breakdown: piece icons, ⚡ underdog bonus, 🔰 defender's underdog bonus (resilience), 🛡 support, ⚔ pressure,
     /// attack total in green, defence total in red, and an attack / tie / defence odds bar.
     /// </summary>
     public static class BreakdownView
@@ -81,7 +81,7 @@ namespace PawnStorm.Game
 
         public static string Pct(float p) => Mathf.RoundToInt(p * 100f) + "%";
 
-        /// <summary>"⛔ Бить нельзя" card with the rule that blocks the capture.</summary>
+        /// <summary>"⛔ Can't capture" card with the rule that blocks the capture.</summary>
         public static VisualElement Blocked(string reason)
         {
             VisualElement root = Ui.El("bd");

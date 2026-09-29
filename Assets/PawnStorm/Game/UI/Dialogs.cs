@@ -13,7 +13,7 @@ namespace PawnStorm.Game
         readonly GameAssets _assets;
         readonly VisualElement _tooltip;
         readonly Label _toast;
-        float _toastUntil;
+        IVisualElementScheduledItem _toastHide;
 
         public Dialogs(VisualElement layer, GameAssets assets)
         {
@@ -94,7 +94,33 @@ namespace PawnStorm.Game
             _toast.text = text;
             _toast.style.display = DisplayStyle.Flex;
             _toast.BringToFront();
-            _toastUntil = Time.unscaledTime + seconds;
+            _toastHide?.Pause();
+            _toastHide = _toast.schedule.Execute(() => _toast.style.display = DisplayStyle.None)
+                .StartingIn((long)(seconds * 1000f));
+        }
+
+        /// <summary>
+        /// Shows the <see cref="VisualElement.tooltip"/> of any element under <paramref name="area"/> in the pointer
+        /// tooltip: runtime panels do not display it themselves (only Editor UI does).
+        /// </summary>
+        public void ShowElementTooltips(VisualElement area)
+        {
+            area.RegisterCallback<PointerOverEvent>(e =>
+            {
+                string text = TooltipOf(e.target as VisualElement);
+                if (text != null) ShowTooltip(text, e.position);
+            });
+            area.RegisterCallback<PointerOutEvent>(e =>
+            {
+                if (TooltipOf(e.target as VisualElement) != null) HideTooltip();
+            });
+        }
+
+        static string TooltipOf(VisualElement e)
+        {
+            for (; e != null; e = e.parent)
+                if (!string.IsNullOrEmpty(e.tooltip)) return e.tooltip;
+            return null;
         }
 
         public void ShowTooltip(string text, Vector2 panelPos)
@@ -158,12 +184,6 @@ namespace PawnStorm.Game
             if (_closeTop == null) return false;
             _closeTop();
             return true;
-        }
-
-        public void Tick()
-        {
-            if (_toast.style.display == DisplayStyle.Flex && Time.unscaledTime > _toastUntil)
-                _toast.style.display = DisplayStyle.None;
         }
     }
 }

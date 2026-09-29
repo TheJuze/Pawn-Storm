@@ -16,6 +16,8 @@ Unity 6000.6 · URP 2D · Input System · C#.
 4. **Max 2 review rounds** Claude↔Codex. Still disagreeing → put both positions to the user and let them decide.
 5. **Scenes/prefabs/assets are changed through the live Editor** (Unity MCP), never by hand-editing `.unity`/`.prefab`/`.asset` YAML.
 6. Small tasks (typos, comments, one-line tweaks): skip Codex, still compile-check in Unity.
+7. **Built-in first.** Before writing a helper, component or system, check whether Unity or an installed package already does it (UI Toolkit control, Localization, Input System, scheduler…). Use that; write your own only when it can't do the job, and say why in a one-line comment. Prefer the current API over one Unity marks obsolete or "consider migrating". A new package needs the user's OK.
+8. **English is the project language.** Code, comments, commit messages, README and docs are written in English. In the game English is the base locale (`en` column of `strings.csv`); other languages are translations of it. Chat with the user may be in any language.
 
 ## Cross-check loop (`/crosscheck <task>`)
 1. **Plan**: short plan. For large or architectural tasks, send the plan to Codex before writing code.
@@ -24,6 +26,18 @@ Unity 6000.6 · URP 2D · Input System · C#.
 4. **Codex review**: `tools/ai/codex-review.sh "<task>"`.
 5. **Resolve**: fix or rebut each finding; if code changed, back to step 3. Max 2 rounds.
 6. **Report**: done / what Codex found (fixed vs rejected) / Unity results / open disagreements.
+
+## Built-ins in use (extend, don't duplicate)
+| Need | Use |
+|---|---|
+| UI host | `PanelRenderer` on `App` (not `UIDocument`). A panel rebuild releases the whole tree, so `AppRoot` recreates the current screen. |
+| Text, languages | Localization package, table `PawnStorm` (`L.T`, `LocalizedString` bindings in UXML). No-choice language comes from its startup locale selectors. |
+| Single-choice chips | `ToggleButtonGroup` + `Ui.SelectChip` / `Ui.SelectedChip`; selected style is `:checked`. |
+| Keys / gamepad | Project-wide Input actions, map `Game` (`GameInput`). No `Keyboard.current` polling. |
+| Delays / timers in UI | `element.schedule`, `Awaitable`. No per-frame countdowns in `Tick`. |
+| Hover hints | Set `tooltip`; `Dialogs.ShowElementTooltips` displays it (runtime panels don't). |
+
+Unity quirks already hit: `VisualElement.tooltip` is Editor-only at runtime; `PanelRenderer.RegisterUIReloadCallback` fires at once on registration; the unversioned reload callback is obsolete in 6.6.
 
 ## Notes
 - Unity MCP needs the Editor open with `com.unity.pipeline`. If it can't connect, check Safe Mode (compile errors): `unity pipeline list`.

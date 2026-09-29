@@ -21,6 +21,10 @@ namespace PawnStorm.Game
         public int aiColor = 0;
         /// <summary>Locale identifier code ("ru", "en"); empty = detect from Application.systemLanguage.</summary>
         public string language = "";
+        /// <summary>The first-launch welcome screen has been dismissed.</summary>
+        public bool welcomeSeen = false;
+        /// <summary>Settings show every tuning parameter, not only the release ones.</summary>
+        public bool devMode = false;
     }
 
     public static class SettingsStore

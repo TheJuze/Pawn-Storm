@@ -1,0 +1,92 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="PawnStorm.uss" />
+    <!-- Main menu. Code (MainMenuScreen.cs) looks up: time-chips (filled from TimeControl.Presets), custom-tc,
+         custom-minutes, custom-increment, color-chips (3 buttons: white, black, random), level-chips (3 buttons),
+         play-ai, play-hotseat, how-to-play, settings, quit. -->
+    <ui:VisualElement class="app menu-screen">
+        <ui:VisualElement class="menu-card">
+            <ui:Label text="Pawn Storm" class="menu-title" />
+            <ui:Label text="chess where every capture is a duel" class="menu-subtitle">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.subtitle" />
+                </Bindings>
+            </ui:Label>
+
+            <ui:Label text="Time control" class="menu-section">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.time_control" />
+                </Bindings>
+            </ui:Label>
+            <ui:ToggleButtonGroup name="time-chips" class="chips" />
+            <ui:VisualElement name="custom-tc" class="custom-tc">
+                <ui:IntegerField name="custom-minutes" label="Minutes" value="7">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="label" table="PawnStorm" entry="menu.minutes" />
+                    </Bindings>
+                </ui:IntegerField>
+                <ui:IntegerField name="custom-increment" label="Increment, s" value="3">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="label" table="PawnStorm" entry="menu.increment" />
+                    </Bindings>
+                </ui:IntegerField>
+            </ui:VisualElement>
+
+            <ui:Label text="Vs AI: your colour and level" class="menu-section">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.vs_ai_section" />
+                </Bindings>
+            </ui:Label>
+            <ui:VisualElement class="chips">
+                <ui:ToggleButtonGroup name="color-chips" class="chips">
+                    <ui:Button text="White" class="chip">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="side.white" />
+                        </Bindings>
+                    </ui:Button>
+                    <ui:Button text="Black" class="chip">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="side.black" />
+                        </Bindings>
+                    </ui:Button>
+                    <ui:Button text="Random" class="chip">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.random_color" />
+                        </Bindings>
+                    </ui:Button>
+                </ui:ToggleButtonGroup>
+                <!-- Texts ("Level N") are set by code. -->
+                <ui:ToggleButtonGroup name="level-chips" class="chips">
+                    <ui:Button text="Level 1" class="chip" />
+                    <ui:Button text="Level 2" class="chip" />
+                    <ui:Button text="Level 3" class="chip" />
+                </ui:ToggleButtonGroup>
+            </ui:VisualElement>
+
+            <ui:Button name="play-ai" text="Play vs AI" class="btn primary menu-btn">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.play_vs_ai" />
+                </Bindings>
+            </ui:Button>
+            <ui:Button name="play-hotseat" text="Two players, one device" class="btn primary menu-btn">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.play_hotseat" />
+                </Bindings>
+            </ui:Button>
+            <ui:Button name="how-to-play" text="How to play" class="btn menu-btn">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.how_to_play" />
+                </Bindings>
+            </ui:Button>
+            <ui:Button name="settings" text="Settings" class="btn menu-btn">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.settings" />
+                </Bindings>
+            </ui:Button>
+            <!-- <ui:Button name="quit" text="Quit" class="btn menu-btn">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.quit" />
+                </Bindings>
+            </ui:Button> -->
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

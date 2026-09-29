@@ -1,215 +1,215 @@
-# Проект: «Pawn Storm» — шахматы с дуэлями фигур (Unity 6 + C#)
+# Project: "Pawn Storm", chess with piece duels (Unity 6 + C#)
 
-> Исходное ТЗ от пользователя (2026-09-27). Решения и уточнения к нему см. в `docs/PLAN.md`.
+> The user's original brief (2026-09-27). Rulings and clarifications: `docs/PLAN.md`.
 
-## Цель
-Сделай в Unity 6 (C#) 2D-шахматы. Отличие от классики: каждое взятие — это не автоматический
-размен, а дуэль. Шанс успеха зависит от силы фигур, дерзости атакующего, поддержки соседних фигур
-и давления. Исход дуэли решает сменная мини-игра, которую игрок выбирает в настройках.
-Главное правило по умолчанию: **победитель дуэли всегда занимает клетку проигравшего**.
+## Goal
+Build 2D chess in Unity 6 (C#). The difference from classic chess: every capture is not an automatic
+exchange but a duel. The chance of success depends on piece strength, the attacker's daring, support from nearby
+pieces, and pressure. A swappable mini-game, chosen by the player in the settings, decides the duel.
+Main default rule: **the duel's winner always takes the loser's square**.
 
-## Технические требования
-- Unity 6, 2D, URP. Меню, настройки и интерфейс партии — UI Toolkit.
-- Логика игры — **чистый C# без UnityEngine**, в отдельной сборке `CheckAndClash.Core` (asmdef).
-  Туда входят доска, генерация ходов, правила, расчёт дуэлей, часы, история, PGN и ИИ.
-  Unity-слой (`CheckAndClash.Game`) только отображает состояние и передаёт ввод.
-- Весь рандом идёт через `IRandom` с сидом, время — через `ITimeSource`
-  (для тестов и повторов).
-- Тесты — Unity Test Framework (EditMode, NUnit) на всю Core-логику.
-- Настройки по умолчанию хранятся в ScriptableObject `RulesConfig`. Пользовательские настройки
-  сохраняются в JSON (Application.persistentDataPath).
+## Technical requirements
+- Unity 6, 2D, URP. Menus, settings and the game UI use UI Toolkit.
+- Game logic is **plain C# without UnityEngine**, in a separate assembly `CheckAndClash.Core` (asmdef).
+  It contains the board, move generation, rules, duel math, clock, history, PGN and AI.
+  The Unity layer (`CheckAndClash.Game`) only displays state and forwards input.
+- All randomness goes through a seeded `IRandom`, time through `ITimeSource`
+  (for tests and replays).
+- Tests: Unity Test Framework (EditMode, NUnit) covering all Core logic.
+- Defaults live in a `RulesConfig` ScriptableObject. User settings are saved
+  as JSON (Application.persistentDataPath).
 
-## Шахматные правила
-Реализуй полные правила: рокировку, взятие на проходе, превращение пешки, шах, мат, пат,
-троекратное повторение, правило 50 ходов, недостаточный материал.
-Любое взятие, включая взятие на проходе, вызывает дуэль.
-Короля взять нельзя, поэтому шах и мат работают как в обычных шахматах.
+## Chess rules
+Implement the full rules: castling, en passant, promotion, check, checkmate, stalemate,
+threefold repetition, the 50-move rule, insufficient material.
+Every capture, en passant included, starts a duel.
+The king cannot be captured, so check and mate work as in regular chess.
 
-## Сила фигур (настраивается)
-Пешка 1, Конь 3, Слон 3, Ладья 5, Ферзь 9.
-Когда король сам кого-то бьёт, у него сила `KingAttackPower` (по умолчанию 4).
-Король не может бить фигуру, которую защищают (как в классике).
+## Piece strength (configurable)
+Pawn 1, Knight 3, Bishop 3, Rook 5, Queen 9.
+When the king itself captures, its strength is `KingAttackPower` (default 4).
+The king cannot capture a defended piece (as in classic chess).
 
-## Расчёт шанса дуэли (класс `DuelMath`, всё во float)
-a — базовая сила атакующего (с учётом ранений), d — базовая сила защитника.
+## Duel chance (class `DuelMath`, all float)
+a is the attacker's base strength (wounds included), d is the defender's base strength.
 
-1. **Дерзость** (слабый атакует сильного): если a < d, то A = a + UnderdogK · (d − a), иначе A = a.
-2. **Поддержка защитника**: D = d + min(DefenderSupportCap, Nдеф · DefenderSupportPerPiece).
-   Nдеф — число других фигур защитника, которые атакуют клетку цели.
-3. **Давление атакующего**: D = D − min(PressureCap, Nатк · PressurePerPiece).
-   Nатк — число других фигур атакующего (кроме бьющей), которые атакуют клетку цели.
-   После вычитания D = max(0, D).
-4. `SupportMode`: `Flat` (фиксированно за фигуру) или `Proportional` (SupportFactor × сила фигуры).
-5. `IgnorePinsForSupport`: считать ли связанные фигуры поддержкой.
-6. **Итог**: P(атака успешна) = (A + 1) / (A + D + 2).
-7. **Ограничение**: P = clamp(P, MinChance, 1 − MinChance). Ни у одной стороны шанс
-   никогда не ниже 5% (по умолчанию).
+1. **Daring** (weaker attacks stronger): if a < d, then A = a + UnderdogK · (d − a), else A = a.
+2. **Defender support**: D = d + min(DefenderSupportCap, Ndef · DefenderSupportPerPiece).
+   Ndef is the number of the defender's other pieces attacking the target square.
+3. **Attacker pressure**: D = D − min(PressureCap, Natk · PressurePerPiece).
+   Natk is the number of the attacker's other pieces (besides the capturing one) attacking the target square.
+   After subtracting, D = max(0, D).
+4. `SupportMode`: `Flat` (fixed per piece) or `Proportional` (SupportFactor × piece strength).
+5. `IgnorePinsForSupport`: whether pinned pieces count as support.
+6. **Result**: P(attack succeeds) = (A + 1) / (A + D + 2).
+7. **Clamp**: P = clamp(P, MinChance, 1 − MinChance). Neither side's chance
+   is ever below 5% (by default).
 
-`DuelMath` возвращает разбор `DuelBreakdown`: базовые силы, дерзость, поддержку, давление,
-итоговые A и D, шанс до ограничения и после. Разбор показывается перед дуэлью, например:
-«Пешка 1 + дерзость 4 → 5  |  Ферзь 9 + защита 2 − давление 1 → 10  |  Шанс атаки: 35%».
+`DuelMath` returns a `DuelBreakdown`: base strengths, daring, support, pressure,
+final A and D, the chance before and after clamping. The breakdown is shown before the duel, e.g.:
+"Pawn 1 + daring 4 → 5  |  Queen 9 + support 2 − pressure 1 → 10  |  Attack chance: 35%".
 
-Контрольные значения для тестов (настройки по умолчанию, без поддержки):
-- Конь → Пешка: 66.7%
-- Равные фигуры: 50%
-- Пешка → Ферзь: A = 5, D = 9 → 37.5%
-- Любые значения всегда остаются в диапазоне [5%, 95%]
+Reference values for tests (default settings, no support):
+- Knight → Pawn: 66.7%
+- Equal pieces: 50%
+- Pawn → Queen: A = 5, D = 9 → 37.5%
+- Every value always stays within [5%, 95%]
 
-## Исход дуэли
-**Успех**: атакующий занимает клетку защитника, защитник погибает (как в обычных шахматах).
+## Duel outcome
+**Success**: the attacker takes the defender's square, the defender dies (as in regular chess).
 
-**Провал** — настройка `FailedAttackOutcome`:
-- `WinnerTakesSquare` (**по умолчанию**): атакующий погибает, защитник перемещается на клетку атакующего.
-- `Bounce`: атакующий остаётся на месте, ход потрачен.
-- `AttackerDies`: атакующий погибает, защитник остаётся на месте.
-- `Wounded`: атакующий остаётся на месте и теряет 1 силу до конца игры (минимум 1),
-  на фигуре отображается значок ранения.
+**Failure**, setting `FailedAttackOutcome`:
+- `WinnerTakesSquare` (**default**): the attacker dies, the defender moves to the attacker's square.
+- `Bounce`: the attacker stays where it is, the move is spent.
+- `AttackerDies`: the attacker dies, the defender stays where it is.
+- `Wounded`: the attacker stays where it is and loses 1 strength for the rest of the game (minimum 1);
+  the piece shows a wound badge.
 
-### Особые случаи `WinnerTakesSquare`
-1. **Связанный защитник**: если перемещение защитника откроет шах его собственному королю,
-   защитник остаётся на своей клетке, а атакующий всё равно погибает.
-2. **Пешка-защитник на последней горизонтали**: если клетка атакующего находится на горизонтали
-   превращения этой пешки, пешка превращается. Фигуру выбирает её владелец
-   (ИИ выбирает ферзя, часы в это время стоят).
-3. **Пешка на своей первой горизонтали** (оказалась там после перемещения) — допустимая позиция.
-   Такая пешка ходит на 1 клетку вперёд, двойной ход разрешён только со стартовой горизонтали.
-4. **Рокировка**: перемещённые король или ладья теряют право на рокировку.
-   Если погибла ладья, право на рокировку в её сторону тоже пропадает.
-5. **Король атакует и проваливается**: всегда применяется исход `Bounce`, независимо от настройки.
-   Король никогда не погибает и не уходит с клетки из-за дуэли.
-6. **Взятие на проходе**: «клетка атакующего» — это клетка, с которой пешка начала ход.
-7. Перемещение защитника — это взятие: сбрасывает счётчик правила 50 ходов.
+### `WinnerTakesSquare` special cases
+1. **Pinned defender**: if moving the defender would expose its own king to check,
+   the defender stays on its square, and the attacker still dies.
+2. **Defending pawn on the last rank**: if the attacker's square is on that pawn's promotion rank,
+   the pawn promotes. Its owner chooses the piece
+   (the AI picks a queen; the clock is stopped meanwhile).
+3. **A pawn on its own first rank** (placed there by the move) is a legal position.
+   Such a pawn moves 1 square forward; the double step is allowed only from the starting rank.
+4. **Castling**: a moved king or rook loses its castling right.
+   If a rook dies, castling to its side is lost too.
+5. **The king attacks and fails**: `Bounce` always applies, regardless of the setting.
+   The king never dies and never leaves its square because of a duel.
+6. **En passant**: "the attacker's square" is the square the pawn started its move from.
+7. Moving the defender counts as a capture: it resets the 50-move counter.
 
-## Легальность ходов и шах
-1. Для исхода «успех» легальность проверяется как в обычных шахматах.
-2. Для исхода «провал» действует настройка `RiskyCapturePolicy`:
-   - `Forbid` (по умолчанию): взятие легально, только если после провала король атакующего
-     не окажется под шахом. Например, погибла связанная фигура, или перемещённый защитник
-     даёт шах со своей новой клетки.
-   - `Allow`: взятие разрешено. Если после провала король атакующего под шахом, соперник делает
-     обычный ход (короля всё равно нельзя взять), а атакующий обязан уйти от шаха
-     в свой следующий ход. Если не может — это мат.
-3. **Взятие под шахом** — настройка `CheckEscapeRule`:
-   - `AutoSuccess` (по умолчанию): взятие шахующей фигуры, снимающее шах, проходит без дуэли.
-   - `MustMoveAgain`: при провале игрок ходит ещё раз, но не может повторить то же взятие.
-     Если легальных ходов больше нет, это мат.
-4. При исходе `Bounce` позиция не меняется. В правиле троекратного повторения учитывай это корректно.
-   Любая попытка взятия сбрасывает счётчик правила 50 ходов.
+## Move legality and check
+1. For a "success" outcome, legality is checked as in regular chess.
+2. For a "failure" outcome the `RiskyCapturePolicy` setting applies:
+   - `Forbid` (default): the capture is legal only if the attacker's king is not in check
+     after a failure. For example, a pinned piece died, or the moved defender
+     gives check from its new square.
+   - `Allow`: the capture is allowed. If after a failure the attacker's king is in check, the opponent makes
+     a normal move (the king still cannot be captured), and the attacker must get out of check
+     on their next move. If they can't, it is mate.
+3. **Capturing while in check**, setting `CheckEscapeRule`:
+   - `AutoSuccess` (default): capturing the checking piece, if it removes the check, needs no duel.
+   - `MustMoveAgain`: on failure the player moves again but cannot repeat the same capture.
+     If no legal moves remain, it is mate.
+4. With `Bounce` the position does not change. Handle this correctly in threefold repetition.
+   Any capture attempt resets the 50-move counter.
 
-## Сменные мини-игры
-Интерфейс в Core:
+## Swappable mini-games
+Interface in Core:
 ```csharp
 public interface IDuelResolver {
     string Id { get; }
     string DisplayName { get; }
-    // Мини-игра может округлить шанс под свою механику; UI показывает именно этот шанс.
+    // A mini-game may round the chance to fit its mechanics; the UI shows exactly this chance.
     float EffectiveChance(float attackerChance);
 }
 ```
-Unity-слой: `IDuelMiniGame` (MonoBehaviour-префаб), метод `Task<DuelOutcome> Play(DuelContext ctx)`.
-В `DuelContext` передаются фигуры, `DuelBreakdown`, кто из игроков человек, кто ИИ, и `IRandom`.
-Мини-игры регистрируются в `MiniGameRegistry` (ScriptableObject со списком префабов).
-Новая мини-игра добавляется без правок остального кода.
+Unity layer: `IDuelMiniGame` (MonoBehaviour prefab), method `Task<DuelOutcome> Play(DuelContext ctx)`.
+`DuelContext` carries the pieces, the `DuelBreakdown`, which player is human and which is AI, and `IRandom`.
+Mini-games are registered in `MiniGameRegistry` (a ScriptableObject with a list of prefabs).
+A new mini-game is added without changing the rest of the code.
 
-**Главный контракт**: если хотя бы одна сторона выбирает случайно (ИИ или авто), вероятность
-успеха атаки точно равна `EffectiveChance`. Это проверяется тестом Монте-Карло:
-100 000 прогонов, допуск ±0.5%.
+**Main contract**: if at least one side chooses randomly (AI or auto), the probability of
+attack success equals `EffectiveChance` exactly. A Monte Carlo test checks this:
+100,000 runs, tolerance ±0.5%.
 
-Реализуй 4 мини-игры:
-1. **Мгновенно**: бросок с короткой анимацией, шанс точный.
-2. **Прятки**: сетка из N клеток (N подбирается в диапазоне 4..20 с минимальной ошибкой).
-   Защитник отмечает укрытия (round(P_защиты · N), минимум 1). Атакующий открывает одну клетку:
-   попал в укрытие — атака провалена.
-   Настройка: защитник-человек выбирает укрытия сам или их расставляет автомат.
-   Если оба игрока — люди на одном устройстве, между выбором защитника и выбором атакующего
-   показывается экран «Передайте устройство».
-3. **Колесо**: сектор атаки и сектор защиты пропорциональны шансам, игрок запускает вращение.
-4. **Карты**: колода из 20 карт («меч» и «щит» по шансу, минимум 1 каждого вида).
-   Атакующий тянет одну из рубашек.
+Implement 4 mini-games:
+1. **Instant**: a roll with a short animation, exact chance.
+2. **Hide-and-seek**: a grid of N cells (N picked in 4..20 to minimise the error).
+   The defender marks hiding spots (round(P_defense · N), minimum 1). The attacker opens one cell:
+   hitting a hiding spot means the attack fails.
+   Setting: a human defender picks the spots or they are placed automatically.
+   If both players are humans on one device, a "Pass the device" screen is shown between
+   the defender's and the attacker's choice.
+3. **Wheel**: the attack and defense sectors are proportional to the chances; the player spins it.
+4. **Cards**: a deck of 20 cards ("sword" and "shield" by the chance, at least 1 of each).
+   The attacker draws one face-down card.
 
-`MiniGameMode`: выбрать конкретную мини-игру или «Случайная на каждую дуэль».
-Флаг `AnimationsFast` ускоряет все мини-игры.
-В будущем онлайн-режиме исход дуэли решает сервер или хост, поэтому UI получает готовый результат.
+`MiniGameMode`: a specific mini-game or "Random for each duel".
+The `AnimationsFast` flag speeds up all mini-games.
+In a future online mode the server or host decides the duel, so the UI receives a finished result.
 
-## Интерфейс партии (по образцу lichess)
+## Game UI (modelled on lichess)
 
-### Панели игроков
-Сверху панель соперника, снизу своя. В каждой панели: имя, индикатор статуса, часы, взятые фигуры,
-преимущество `+N`. Доску можно перевернуть; панели при этом меняются местами.
+### Player panels
+The opponent's panel on top, your own at the bottom. Each panel: name, status indicator, clock, captured pieces,
+`+N` advantage. The board can be flipped; the panels swap places.
 
-### Часы (`ChessClock` в Core)
-- Пресеты: 1+0, 3+2, 5+0, 10+0, 15+10, 30+0, без часов. Можно задать свой контроль: минуты
-  плюс добавка за ход (Фишер).
-- Формат `мм:сс`. Если осталось меньше 10 секунд, показываются десятые, часы подсвечиваются
-  красным и звучит сигнал.
-- `ClockDuringDuel`: `Paused` (по умолчанию) или `ActorPays` (идут часы того, кто сейчас
-  делает выбор в мини-игре).
-- Если время кончилось, игрок проигрывает. Если у соперника при этом только король, засчитывается ничья.
+### Clock (`ChessClock` in Core)
+- Presets: 1+0, 3+2, 5+0, 10+0, 15+10, 30+0, no clock. A custom control can be set: minutes
+  plus a per-move increment (Fischer).
+- Format `mm:ss`. Under 10 seconds, tenths are shown, the clock turns
+  red and a beep sounds.
+- `ClockDuringDuel`: `Paused` (default) or `ActorPays` (the clock of whoever is currently
+  choosing in the mini-game runs).
+- A player whose time runs out loses. If the opponent has only a king, it is a draw.
 
-### История ходов
-- Две колонки с номерами ходов, запись в SAN. Отметки дуэлей:
-  `Nxe5 ✓43%` — успех,
-  `Nxe5 ✗43% ⇄f3` — провал, защитник занял f3 (WinnerTakesSquare),
-  `Nxe5 ✗43% ↩` — отскок,
-  `Nxe5 ✗43% †` — атакующий погиб,
-  `Nxe5 ✗43% ⚕` — атакующий ранен.
-  При наведении на ход показывается полный `DuelBreakdown`.
-- Навигация кнопками ⏮ ◀ ▶ ⏭, стрелками и кликом по ходу. Просмотр прошлых позиций только
-  для чтения, партия при этом идёт дальше.
-- Экспорт в PGN: результаты дуэлей записываются в комментарии (`{duel: 43% fail, winner-takes f3}`),
-  настройки правил — в заголовок.
+### Move history
+- Two columns with move numbers, SAN notation. Duel marks:
+  `Nxe5 ✓43%` success,
+  `Nxe5 ✗43% ⇄f3` failure, the defender took f3 (WinnerTakesSquare),
+  `Nxe5 ✗43% ↩` bounce,
+  `Nxe5 ✗43% †` the attacker died,
+  `Nxe5 ✗43% ⚕` the attacker is wounded.
+  Hovering a move shows the full `DuelBreakdown`.
+- Navigation with ⏮ ◀ ▶ ⏭, arrow keys and clicking a move. Past positions are read-only;
+  the game goes on meanwhile.
+- PGN export: duel results go into comments (`{duel: 43% fail, winner-takes f3}`),
+  rule settings into the header.
 
-### Преимущество по очкам
-Рядом с игроком показываются иконки взятых им фигур, сгруппированные по типу.
-`+N` — разница суммы силы оставшихся фигур (король = 0).
-`MaterialCountsWounds` (по умолчанию нет): учитывать ли ранения. При превращении пешки материал пересчитывается.
+### Material advantage
+Next to each player, icons of the pieces they captured, grouped by type.
+`+N` is the difference in the total strength of remaining pieces (king = 0).
+`MaterialCountsWounds` (default off): whether wounds count. Material is recalculated on promotion.
 
-### Кнопки партии
-- **↶ Отменить ход** — см. ниже.
-- **✖ Прервать партию** — доступно, пока оба игрока не сделали первый ход.
-- **½ Предложить ничью** — противнику показывается диалог «Принять / Отклонить».
-  ИИ принимает, если его оценка позиции ≤ −1. Повторно предложить можно не раньше чем через 3 хода.
-- **⚑ Сдаться** — с подтверждением.
-- **≡ Меню**: перевернуть доску, звук, отображение, экспорт PGN, выход.
+### Game buttons
+- **↶ Takeback**, see below.
+- **✖ Abort game**, available until both players have made their first move.
+- **½ Offer a draw**: the opponent gets an "Accept / Decline" dialog.
+  The AI accepts if its evaluation is ≤ −1. A new offer is possible no sooner than 3 moves later.
+- **⚑ Resign**, with confirmation.
+- **≡ Menu**: flip board, sound, display, PGN export, exit.
 
-### Информационный блок
-Цвет игрока и чей ход («Вы играете белыми / Ваш ход!»), результат последней дуэли, шах,
-итог партии с причиной. При наведении на вражескую фигуру показывается шанс атаки.
+### Info box
+The player's colour and whose turn it is ("You play white / Your move!"), the last duel's result, check,
+the game result with its reason. Hovering an enemy piece shows the attack chance.
 
-## Отмена хода
-- **Против ИИ:** отмена сразу, откатывается ход игрока и ответ ИИ. Лимит `TakebackLimitVsAI`.
-- **Вдвоём на одном устройстве и онлайн:** это запрос с диалогом «Принять / Отклонить».
-  После отказа кнопка заблокирована до следующего хода соперника.
-- Часы откатываются к значениям на момент отменённого хода.
+## Takeback
+- **Vs AI:** immediate; the player's move and the AI's reply are undone. Limit `TakebackLimitVsAI`.
+- **Two players on one device and online:** a request with an "Accept / Decline" dialog.
+  After a refusal the button is locked until the opponent's next move.
+- The clocks roll back to their values at the undone move.
 - `TakebackDuelPolicy`:
-  `ReplayRecorded` (по умолчанию): исход дуэли сохраняется по ключу (хэш позиции, ход);
-  если после отмены повторить то же взятие, результат берётся из сохранённого, без мини-игры.
-  `ForbidAfterDuel`: ход с дуэлью отменить нельзя.
-  `Reroll`: только для песочницы.
+  `ReplayRecorded` (default): the duel result is stored by key (position hash, move);
+  if the same capture is repeated after a takeback, the stored result is used, without a mini-game.
+  `ForbidAfterDuel`: a move with a duel cannot be taken back.
+  `Reroll`: sandbox only.
 
-## Режимы игры и сессия
-Вся партия идёт через `IGameSession`: ходы, запросы отмены и ничьей, сдача, часы.
-Реализации: `LocalHotSeatSession`, `VsAISession`. Архитектура должна позволять позже добавить
-`OnlineSession` (Unity Netcode и Relay/Lobby), не трогая Core и UI. Сеть пока не реализуй.
+## Game modes and session
+The whole game goes through `IGameSession`: moves, takeback and draw requests, resignation, clocks.
+Implementations: `LocalHotSeatSession`, `VsAISession`. The architecture must allow adding
+`OnlineSession` (Unity Netcode and Relay/Lobby) later without touching Core and UI. Don't implement networking yet.
 
-## ИИ
-Expectimax: узлы хода чередуются с узлами шанса дуэли. Вероятности берутся из `DuelMath`,
-исходы — по текущим настройкам, включая перемещение защитника.
-Уровни сложности — глубина 1, 2 и 3 полухода. Оценка позиции: материал (с учётом ранений),
-мобильность, безопасность короля. ИИ в мини-играх выбирает равномерно случайно.
+## AI
+Expectimax: move nodes alternate with duel chance nodes. Probabilities come from `DuelMath`,
+outcomes follow the current settings, defender moves included.
+Difficulty levels are search depths of 1, 2 and 3 plies. Evaluation: material (wounds included),
+mobility, king safety. In mini-games the AI chooses uniformly at random.
 
-## Экраны
-- Главное меню: игра против ИИ (цвет, уровень, контроль времени), вдвоём на одном устройстве, настройки.
-- Настройки: все параметры `RulesConfig`, кнопка «Сбросить по умолчанию» и пресеты:
-  «Check & Clash» (по умолчанию), «Классика+» (Bounce), «Жёсткий» (AttackerDies, без AutoSuccess),
-  «Хаос» (UnderdogK 1, случайная мини-игра, RiskyCapturePolicy Allow).
-- Экран партии (см. «Интерфейс партии»).
-- Итоговый экран: результат, причина, кнопки «Реванш», «Анализ» и «Экспорт PGN».
+## Screens
+- Main menu: game vs AI (colour, level, time control), two players on one device, settings.
+- Settings: every `RulesConfig` parameter, a "Reset to default" button and presets:
+  "Check & Clash" (default), "Classic+" (Bounce), "Hard" (AttackerDies, no AutoSuccess),
+  "Chaos" (UnderdogK 1, random mini-game, RiskyCapturePolicy Allow).
+- Game screen (see "Game UI").
+- Result screen: result, reason, buttons "Rematch", "Analysis" and "Export PGN".
 
-## RulesConfig — значения по умолчанию
-| Параметр | По умолчанию |
+## RulesConfig defaults
+| Parameter | Default |
 |---|---|
-| Сила П/К/С/Л/Ф, KingAttackPower | 1/3/3/5/9, 4 |
+| Strength P/N/B/R/Q, KingAttackPower | 1/3/3/5/9, 4 |
 | UnderdogK | 0.5 |
 | DefenderSupportPerPiece / Cap | 1 / 3 |
 | PressurePerPiece / Cap | 1 / 3 |
@@ -219,21 +219,21 @@ Expectimax: узлы хода чередуются с узлами шанса д
 | FailedAttackOutcome | WinnerTakesSquare |
 | RiskyCapturePolicy | Forbid |
 | CheckEscapeRule | AutoSuccess |
-| MiniGameMode | Мгновенно |
+| MiniGameMode | Instant |
 | ClockDuringDuel | Paused |
 | TakebackDuelPolicy | ReplayRecorded |
-| TakebackLimitVsAI | без лимита |
+| TakebackLimitVsAI | no limit |
 | MaterialCountsWounds | false |
 
-## Порядок работы
-1. Core: доска, ходы, правила, perft-тесты (начальная позиция и Kiwipete, глубина 3;
-   при выключенных дуэлях результаты должны совпадать с эталонными).
-2. `DuelMath`, `RulesConfig`, все исходы дуэлей и особые случаи, легальность с учётом провала,
-   с тестами на каждый пункт из раздела «Особые случаи».
-3. Core: `ChessClock`, история, SAN и PGN, подсчёт материала, отмена хода, с тестами.
-4. Unity-слой: доска, панели игроков, часы, история с навигацией, кнопки партии,
-   мини-игра «Мгновенно», режим вдвоём на одном устройстве.
-5. Остальные мини-игры, экран настроек, сохранение настроек.
-6. ИИ и `VsAISession`.
-Перед переходом к следующему этапу все тесты должны проходить.
-Перед началом кратко опиши план и структуру папок.
+## Work order
+1. Core: board, moves, rules, perft tests (start position and Kiwipete, depth 3;
+   with duels off the results must match the reference values).
+2. `DuelMath`, `RulesConfig`, all duel outcomes and special cases, legality with failure taken into account,
+   with a test for each item under "Special cases".
+3. Core: `ChessClock`, history, SAN and PGN, material count, takeback, with tests.
+4. Unity layer: board, player panels, clock, history with navigation, game buttons,
+   the "Instant" mini-game, two players on one device.
+5. The other mini-games, settings screen, saving settings.
+6. AI and `VsAISession`.
+All tests must pass before moving to the next stage.
+Before starting, briefly describe the plan and the folder structure.

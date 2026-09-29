@@ -29,5 +29,8 @@ MonoBehaviour:
   font: {fileID: 11400000, guid: 2bd78e42412f1ee47ab713be1cf835a0, type: 2}
   boldFont: {fileID: 11400000, guid: 9758f467082c06749baba16e036ee0cc, type: 2}
   styles: {fileID: 7433441132597879392, guid: 0882cb0dfe93d444aaf5d7de5d34165e, type: 3}
+  welcomeScreen: {fileID: 9197481963319205126, guid: d3bb321a176f5354eb6e2c7bf4f6a4b5, type: 3}
+  mainMenuScreen: {fileID: 9197481963319205126, guid: f9c973da999d58a478d527cc180a04ac, type: 3}
+  settingsScreen: {fileID: 9197481963319205126, guid: 7fa9f86d2d3f695439ad36486fb0cb7a, type: 3}
   rules: {fileID: 11400000, guid: 92e26216140904e4b85c3553cb8f3689, type: 2}
   miniGames: {fileID: 11400000, guid: 810627efed169a14a9fc019fc9f7d13c, type: 2}

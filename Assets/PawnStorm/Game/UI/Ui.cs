@@ -2,7 +2,9 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using PawnStorm.Core;
+using Unity.Properties;
 using UnityEngine;
+using UnityEngine.Localization;
 using UnityEngine.UIElements;
 
 namespace PawnStorm.Game
@@ -34,11 +36,83 @@ namespace PawnStorm.Game
             return b;
         }
 
+        /// <summary>
+        /// Marks chip <paramref name="index"/> of a single-choice <see cref="ToggleButtonGroup"/> as selected (none if
+        /// out of range), without raising its change event.
+        /// </summary>
+        public static void SelectChip(ToggleButtonGroup group, int index)
+        {
+            int count = group.contentContainer.childCount;
+            var state = new ToggleButtonGroupState(0, count);
+            if (index >= 0 && index < count) state[index] = true;
+            group.SetValueWithoutNotify(state);
+        }
+
+        /// <summary>Index of the selected chip in a single-choice group's state, -1 if none.</summary>
+        public static int SelectedChip(ToggleButtonGroupState state)
+        {
+            for (int i = 0; i < state.length; i++) if (state[i]) return i;
+            return -1;
+        }
+
         public static VisualElement PieceIcon(GameAssets assets, PieceType type, Side side, string classes = "piece-icon", VisualElement parent = null)
         {
             var e = El(classes, parent);
             e.style.backgroundImage = assets.Piece(type, side);
             return e;
+        }
+
+        /// <summary>Instantiates a UXML screen layout, stretched to fill its parent.</summary>
+        public static VisualElement Layout(VisualTreeAsset asset, VisualElement parent = null)
+        {
+            TemplateContainer t = asset.Instantiate();
+            t.style.flexGrow = 1;
+            ResolveLocalized(t);
+            parent?.Add(t);
+            return t;
+        }
+
+        /// <summary>
+        /// Applies the layout's LocalizedString bindings right away. The bindings themselves update on the next panel
+        /// update, which would show the UXML placeholder text for a frame; the string table is already loaded
+        /// (<see cref="L.Load"/>), so the lookup here is synchronous.
+        /// </summary>
+        static void ResolveLocalized(VisualElement e)
+        {
+            foreach (BindingInfo info in e.GetBindingInfos())
+                if (info.binding is LocalizedString text)
+                {
+                    VisualElement target = e;
+                    PropertyContainer.TrySetValue(ref target, info.bindingId, text.GetLocalizedString());
+                }
+            foreach (VisualElement child in e.Children()) ResolveLocalized(child);
+        }
+
+        /// <summary>
+        /// The element named <paramref name="name"/> that code relies on; logs which one is missing when a layout
+        /// was edited without it.
+        /// </summary>
+        public static T Get<T>(VisualElement root, string name) where T : VisualElement
+        {
+            T e = root.Q<T>(name);
+            if (e == null) Debug.LogError($"[Pawn Storm] UXML layout has no {typeof(T).Name} named '{name}'.");
+            return e;
+        }
+
+        /// <summary>
+        /// Wires the button named <paramref name="name"/> to <paramref name="onClick"/>. A button removed from the
+        /// layout is only reported, so deleting it in UI Builder does not break the screen.
+        /// </summary>
+        public static Button OnClick(VisualElement root, string name, Action onClick)
+        {
+            Button b = root.Q<Button>(name);
+            if (b == null)
+            {
+                Debug.LogWarning($"[Pawn Storm] UXML layout has no Button named '{name}'; its action is unavailable.");
+                return null;
+            }
+            b.clicked += onClick;
+            return b;
         }
 
         static void AddClasses(VisualElement e, string classes)
@@ -118,7 +192,7 @@ namespace PawnStorm.Game
             _ => L.T("fail.generic")
         };
 
-        /// <summary>"Конь e3 × пешка d5: успех (43%)" / localized equivalent.</summary>
+        /// <summary>"Knight e3 × pawn d5: success (43%)" in the current language.</summary>
         public static string DuelSummary(PlyRecord p)
         {
             TurnResult t = p.Turn;

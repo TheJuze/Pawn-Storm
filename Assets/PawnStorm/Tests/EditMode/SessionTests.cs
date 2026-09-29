@@ -489,12 +489,12 @@ namespace PawnStorm.Core.Tests
         public void DuelTrace_StoredInHistory()
         {
             var s = New(out var duels, out _, KnightPawn);
-            duels.During = req => { req.Trace.Detail = "🎲 1 и 2 → 2 vs 3"; req.Trace.Rolls = new[] { 1, 2, 3 }; };
+            duels.During = req => { req.Trace.Detail = "🎲 1 and 2 → 2 vs 3"; req.Trace.Rolls = new[] { 1, 2, 3 }; };
             duels.Verdicts.Enqueue(DuelVerdict.Fail);
             Play(s, "e3d5");
             DuelTrace t = s.LastDuel.Trace;
             Assert.AreEqual(InstantResolver.IdValue, t.ResolverId);
-            Assert.AreEqual("🎲 1 и 2 → 2 vs 3", t.Detail);
+            Assert.AreEqual("🎲 1 and 2 → 2 vs 3", t.Detail);
             CollectionAssert.AreEqual(new[] { 1, 2, 3 }, t.Rolls);
         }
 

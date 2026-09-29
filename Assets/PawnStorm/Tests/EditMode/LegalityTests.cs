@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace PawnStorm.Core.Tests
 {
-    /// <summary>Legality with duels (spec "Легальность ходов и шах", PLAN R1, R2, R4) and repetition with Bounce.</summary>
+    /// <summary>Legality with duels (spec "Move legality and check", PLAN R1, R2, R4) and repetition with Bounce.</summary>
     public class LegalityTests
     {
         static Match NewMatch(string fen, RuleSet r) => new Match(r, Fen.Parse(fen));

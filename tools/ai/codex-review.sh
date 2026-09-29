@@ -56,6 +56,8 @@ Report ONLY real problems, most severe first. For each:
 Focus on: correctness, Unity lifecycle (Awake/Start/OnEnable/OnDestroy order),
 null/destroyed-object refs, serialization, GC allocations in Update, physics/time
 (FixedUpdate vs Update, deltaTime), Input System usage, missing edge cases,
+hand-written code where Unity or an installed package already provides it
+(see "Built-ins in use" in CLAUDE.md), obsolete Unity APIs,
 and whether the change actually fulfils the task.
 If there are no real problems, answer exactly: LGTM
 Keep it under 400 words. No praise, no restating the diff.

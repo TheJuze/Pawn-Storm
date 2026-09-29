@@ -63,7 +63,7 @@ namespace PawnStorm.Core
         static string F(float v) => v.ToString("0.##", CultureInfo.InvariantCulture);
     }
 
-    /// <summary>Piece names as translation keys: capitalised ("Ферзь"), inside a sentence ("ферзь"), accusative ("ферзя").</summary>
+    /// <summary>Piece names as translation keys: capitalised ("Queen"), inside a sentence ("queen"), and the object form (Russian needs a separate accusative).</summary>
     public static class PieceNames
     {
         public static Msg Name(PieceType t) => new Msg(t switch
