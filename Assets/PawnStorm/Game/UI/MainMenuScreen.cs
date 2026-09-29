@@ -4,11 +4,14 @@ using UnityEngine.UIElements;
 
 namespace PawnStorm.Game
 {
-    /// <summary>Main menu: time control, game vs AI (colour, level), hot-seat game, settings.</summary>
+    /// <summary>
+    /// Main menu: time control, game vs AI (colour, level), hot-seat game, settings.
+    /// Layout: UI/MainMenu.uxml; the time-control chips come from <see cref="TimeControl.Presets"/>.
+    /// </summary>
     public sealed class MainMenuScreen : IScreen
     {
         readonly AppRoot _app;
-        readonly VisualElement _chips;
+        readonly VisualElement _chips, _custom;
         readonly IntegerField _customMinutes, _customIncrement;
         readonly VisualElement _colorChips, _levelChips;
         int _selected = 3; // 10+0
@@ -19,13 +22,9 @@ namespace PawnStorm.Game
         public MainMenuScreen(AppRoot app)
         {
             _app = app;
-            Root = Ui.El("menu-screen");
-            VisualElement card = Ui.El("menu-card", Root);
-            Ui.Lbl("Pawn Storm", "menu-title", card);
-            Ui.Lbl(L.T("menu.subtitle"), "menu-subtitle", card);
+            Root = Ui.Layout(app.Assets.mainMenuScreen);
 
-            Ui.Lbl(L.T("menu.time_control"), "menu-section", card);
-            _chips = Ui.El("chips", card);
+            _chips = Ui.Get<VisualElement>(Root, "time-chips");
             for (int i = 0; i < TimeControl.Presets.Length; i++)
             {
                 int index = i;
@@ -34,34 +33,35 @@ namespace PawnStorm.Game
             }
             Ui.Btn(L.T("menu.custom_time"), () => Select(Custom), "chip", _chips);
 
-            VisualElement custom = Ui.El("custom-tc", card);
-            _customMinutes = new IntegerField(L.T("menu.minutes")) { value = app.Settings.customMinutes };
-            _customIncrement = new IntegerField(L.T("menu.increment")) { value = app.Settings.customIncrement };
-            custom.Add(_customMinutes);
-            custom.Add(_customIncrement);
+            _custom = Ui.Get<VisualElement>(Root, "custom-tc");
+            _customMinutes = Ui.Get<IntegerField>(Root, "custom-minutes");
+            _customIncrement = Ui.Get<IntegerField>(Root, "custom-increment");
+            _customMinutes.value = app.Settings.customMinutes;
+            _customIncrement.value = app.Settings.customIncrement;
 
-            Ui.Lbl(L.T("menu.vs_ai_section"), "menu-section", card);
-            VisualElement aiRow = Ui.El("chips", card);
-            _colorChips = Ui.El("chips", aiRow);
-            string[] colors = { L.T("side.white"), L.T("side.black"), L.T("menu.random_color") };
-            for (int i = 0; i < colors.Length; i++)
+            _colorChips = Ui.Get<VisualElement>(Root, "color-chips");
+            int colorIndex = 0;
+            foreach (Button b in _colorChips.Query<Button>().ToList())
             {
-                int index = i;
-                Ui.Btn(colors[i], () => { _app.Settings.aiColor = index; Mark(_colorChips, index); }, "chip", _colorChips);
+                int index = colorIndex++;
+                b.clicked += () => { _app.Settings.aiColor = index; Mark(_colorChips, index); };
             }
-            _levelChips = Ui.El("chips", aiRow);
-            for (int level = 1; level <= 3; level++)
+            _levelChips = Ui.Get<VisualElement>(Root, "level-chips");
+            int level = 1;
+            foreach (Button b in _levelChips.Query<Button>().ToList())
             {
-                int l = level;
-                Ui.Btn(L.T("menu.level", l), () => { _app.Settings.aiLevel = l; Mark(_levelChips, l - 1); }, "chip", _levelChips);
+                int l = level++;
+                b.text = L.T("menu.level", l);
+                b.clicked += () => { _app.Settings.aiLevel = l; Mark(_levelChips, l - 1); };
             }
             Mark(_colorChips, Mathf.Clamp(app.Settings.aiColor, 0, 2));
             Mark(_levelChips, Mathf.Clamp(app.Settings.aiLevel, 1, 3) - 1);
 
-            Ui.Btn(L.T("menu.play_vs_ai"), StartVsAi, "btn primary menu-btn", card);
-            Ui.Btn(L.T("menu.play_hotseat"), StartHotSeat, "btn primary menu-btn", card);
-            Ui.Btn(L.T("menu.settings"), _app.ShowSettings, "btn menu-btn", card);
-            Ui.Btn(L.T("menu.quit"), Application.Quit, "btn menu-btn", card);
+            Ui.Get<Button>(Root, "play-ai").clicked += StartVsAi;
+            Ui.Get<Button>(Root, "play-hotseat").clicked += StartHotSeat;
+            Ui.Get<Button>(Root, "how-to-play").clicked += _app.ShowWelcome;
+            Ui.Get<Button>(Root, "settings").clicked += _app.ShowSettings;
+            Ui.Get<Button>(Root, "quit").clicked += Application.Quit;
 
             int saved = app.Settings.timeControlIndex;
             Select(saved >= 0 && saved < TimeControl.Presets.Length ? saved : Custom);
@@ -77,7 +77,7 @@ namespace PawnStorm.Game
                 chip.EnableInClassList("selected", chipIndex == index);
                 i++;
             }
-            _customMinutes.parent.style.display = index == Custom ? DisplayStyle.Flex : DisplayStyle.None;
+            _custom.style.display = index == Custom ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         TimeControl SelectedTimeControl()

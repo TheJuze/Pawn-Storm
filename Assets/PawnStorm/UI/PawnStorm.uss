@@ -47,6 +47,10 @@
 .menu-subtitle { font-size: 20px; -unity-text-align: middle-center; margin-bottom: 24px; }
 .menu-section { font-size: 16px; margin-top: 8px; margin-bottom: 4px; color: #999; }
 .chips { flex-direction: row; flex-wrap: wrap; margin-bottom: 8px; }
+/* A nested chip group (language, presets, colour/level) stays on one line; only the outer row wraps, group by
+   group. Yoga mis-measures an auto-width wrapping container inside a row: it wraps too early and reports the
+   height of a single line, so the wrapped chips overlap the next row. */
+.chips > .chips { flex-wrap: nowrap; margin-bottom: 0; }
 .chip {
     background-color: var(--panel-2);
     color: var(--text-strong);
@@ -61,6 +65,19 @@
 .custom-tc { flex-direction: row; margin-bottom: 12px; }
 .custom-tc > * { flex-grow: 1; }
 .menu-btn { margin-top: 8px; padding: 14px; font-size: 20px; }
+
+/* ---------- welcome ---------- */
+.welcome-card { width: 640px; }
+.welcome-point { flex-direction: row; align-items: center; margin: 6px 0; }
+.welcome-icon {
+    width: 52px; height: 52px; margin-right: 16px; flex-shrink: 0;
+    border-radius: 26px; background-color: var(--panel-2);
+    align-items: center; justify-content: center;
+}
+.welcome-piece { width: 40px; height: 40px; -unity-background-scale-mode: scale-to-fit; }
+.welcome-glyph { font-size: 26px; color: #e5c07b; -unity-text-align: middle-center; }
+.welcome-text { flex-grow: 1; flex-shrink: 1; white-space: normal; font-size: 18px; color: var(--text-strong); }
+.welcome-card .menu-btn { margin-top: 20px; }
 
 /* ---------- game screen ---------- */
 .game-screen { flex-grow: 1; flex-direction: row; padding: 16px; }
@@ -290,6 +307,7 @@
 .settings-field { width: 380px; }
 .settings-toggle { width: 380px; }
 .settings-note { color: #9ac56a; min-height: 24px; }
+.settings-preset-info { color: var(--text); font-size: 16px; white-space: normal; margin: -4px 0 4px 6px; }
 .settings-buttons { flex-direction: row; justify-content: flex-end; }
 
 /* input controls: dark fields with readable text (the default theme assumes dark text) */

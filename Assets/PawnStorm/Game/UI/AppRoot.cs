@@ -55,7 +55,8 @@ namespace PawnStorm.Game
             if (assets.styles != null && !root.styleSheets.Contains(assets.styles)) root.styleSheets.Add(assets.styles);
             if (assets.font != null) root.style.unityFontDefinition = FontDefinition.FromSDFFont(assets.font);
             root.AddToClassList("app");
-            ShowMainMenu();
+            if (Settings.welcomeSeen) ShowMainMenu();
+            else ShowWelcome();
         }
 
         void OnDisable()
@@ -66,8 +67,20 @@ namespace PawnStorm.Game
 
         void Update() => _screen?.Tick();
 
-        /// <summary>Rules for a new game: the user's saved rules.</summary>
-        public RuleSet CreateRules() => Settings.rules.Clone();
+        /// <summary>
+        /// Rules for a new game: the user's saved rules. Outside developer mode duels are always the dice
+        /// (the other mini-games are not released yet).
+        /// </summary>
+        public RuleSet CreateRules()
+        {
+            RuleSet r = Settings.rules.Clone();
+            if (!Settings.devMode)
+            {
+                r.MiniGameMode = MiniGameMode.Specific;
+                r.MiniGameId = InstantResolver.IdValue;
+            }
+            return r;
+        }
 
         /// <summary>Factory defaults from the RulesConfig asset.</summary>
         public RuleSet CreateDefaultRules() => assets.rules != null ? assets.rules.CreateRules() : new RuleSet();
@@ -114,6 +127,8 @@ namespace PawnStorm.Game
         }
 
         public void ShowMainMenu() => Show(new MainMenuScreen(this));
+
+        public void ShowWelcome() => Show(new WelcomeScreen(this));
 
         public void ShowSettings() => Show(new SettingsScreen(this));
 

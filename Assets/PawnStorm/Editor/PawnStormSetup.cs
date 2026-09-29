@@ -59,6 +59,9 @@ namespace PawnStorm.EditorTools
             assets.font = font;
             assets.boldFont = bold;
             assets.styles = AssetDatabase.LoadAssetAtPath<StyleSheet>(Root + "/UI/PawnStorm.uss");
+            assets.welcomeScreen = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(Root + "/UI/Welcome.uxml");
+            assets.mainMenuScreen = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(Root + "/UI/MainMenu.uxml");
+            assets.settingsScreen = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(Root + "/UI/Settings.uxml");
             assets.rules = rules;
             assets.miniGames = registry;
             EditorUtility.SetDirty(assets);

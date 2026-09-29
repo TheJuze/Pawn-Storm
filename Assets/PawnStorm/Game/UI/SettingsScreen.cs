@@ -7,13 +7,19 @@ using UnityEngine.UIElements;
 
 namespace PawnStorm.Game
 {
-    /// <summary>All RuleSet parameters, presets, reset to defaults; saved to JSON on "Save".</summary>
+    /// <summary>
+    /// Language, rule presets and the release-facing options; every other RuleSet parameter appears only in
+    /// developer mode. Saved to JSON on "Save".
+    /// Layout: UI/Settings.uxml; language/preset chips and the developer-mode rows are generated here.
+    /// </summary>
     public sealed class SettingsScreen : IScreen
     {
         readonly AppRoot _app;
-        ScrollView _form;
-        Label _note;
+        VisualElement _devForm;
+        Label _note, _presetInfo;
+        VisualElement _presetChips;
         RuleSet _rules;
+        bool _devMode;
 
         public VisualElement Root { get; }
 
@@ -21,48 +27,65 @@ namespace PawnStorm.Game
         {
             _app = app;
             _rules = app.Settings.rules.Clone();
-            Root = Ui.El("settings-screen");
+            _devMode = app.Settings.devMode;
+            Root = new VisualElement();
+            Root.style.flexGrow = 1;
             Rebuild();
         }
 
-        /// <summary>Rebuilds every label from the current locale, keeping the in-progress <see cref="_rules"/> draft.</summary>
+        /// <summary>Re-creates the layout for the current locale and mode, keeping the in-progress <see cref="_rules"/> draft.</summary>
         void Rebuild()
         {
             Root.Clear();
-            VisualElement card = Ui.El("settings-card", Root);
-            Ui.Lbl(L.T("settings.title"), "menu-title settings-title", card);
+            VisualElement layout = Ui.Layout(_app.Assets.settingsScreen, Root);
 
-            VisualElement lang = Ui.El("chips", card);
-            Ui.Lbl(L.T("settings.language"), "settings-inline-label", lang);
+            VisualElement lang = Ui.Get<VisualElement>(layout, "language-chips");
             foreach (var locale in _app.Languages)
             {
                 var l = locale;
                 Ui.Btn(l.Identifier.CultureInfo?.NativeName ?? l.Identifier.Code, () => _app.SetLanguage(l.Identifier.Code, Rebuild), "chip", lang);
             }
 
-            VisualElement presets = Ui.El("chips", card);
-            Ui.Lbl(L.T("settings.presets"), "settings-inline-label", presets);
+            _presetChips = Ui.Get<VisualElement>(layout, "preset-chips");
             foreach (string id in RulePresets.Names)
             {
                 string presetId = id;
-                Ui.Btn(L.T(RulePresets.NameKey(presetId)), () => ApplyPreset(RulePresets.ByName(presetId), L.T(RulePresets.NameKey(presetId))), "chip", presets);
+                Ui.Btn(L.T(RulePresets.NameKey(presetId)), () => ApplyPreset(RulePresets.ByName(presetId), L.T(RulePresets.NameKey(presetId))), "chip", _presetChips);
             }
-            Ui.Btn(L.T("settings.reset_default"), () => ApplyPreset(_app.CreateDefaultRules(), L.T("settings.reset_default")), "chip", presets);
+            Button reset = Ui.Get<Button>(layout, "reset-default");
+            reset.clicked += () =>
+            {
+                // Unlike a preset, a reset restores the player options (mini-game, animations…) too.
+                _rules = _app.CreateDefaultRules();
+                Rebuild();
+                _note.text = L.T("settings.preset_applied", L.T("settings.reset_default"));
+            };
+            reset.style.display = _devMode ? DisplayStyle.Flex : DisplayStyle.None;
+            _presetInfo = Ui.Get<Label>(layout, "preset-info");
 
-            _form = new ScrollView(ScrollViewMode.Vertical);
-            _form.AddToClassList("settings-form");
-            card.Add(_form);
+            Toggle fast = Ui.Get<Toggle>(layout, "fast-animations");
+            fast.SetValueWithoutNotify(_rules.AnimationsFast);
+            fast.RegisterValueChangedCallback(e => { _rules.AnimationsFast = e.newValue; RefreshPresets(); });
+            Toggle dev = Ui.Get<Toggle>(layout, "dev-mode");
+            dev.SetValueWithoutNotify(_devMode);
+            dev.RegisterValueChangedCallback(e => { _devMode = e.newValue; Rebuild(); });
+            _devForm = Ui.Get<VisualElement>(layout, "dev-form");
 
-            _note = Ui.Lbl("", "settings-note", card);
-            VisualElement buttons = Ui.El("settings-buttons", card);
-            Ui.Btn(L.T("settings.save"), Save, "btn primary", buttons);
-            Ui.Btn(L.T("settings.cancel"), _app.ShowMainMenu, "btn", buttons);
+            _note = Ui.Get<Label>(layout, "note");
+            _note.text = "";
+            Ui.Get<Button>(layout, "save").clicked += Save;
+            Ui.Get<Button>(layout, "cancel").clicked += _app.ShowMainMenu;
 
             BuildForm();
         }
 
         void ApplyPreset(RuleSet preset, string name)
         {
+            // A preset sets the duel rules; the mini-game and the player's options stay as they are.
+            preset.MiniGameMode = _rules.MiniGameMode;
+            preset.MiniGameId = _rules.MiniGameId;
+            preset.AnimationsFast = _rules.AnimationsFast;
+            preset.HideSeekAutoPlaceForHuman = _rules.HideSeekAutoPlaceForHuman;
             _rules = preset;
             BuildForm();
             _note.text = L.T("settings.preset_applied", name);
@@ -71,14 +94,41 @@ namespace PawnStorm.Game
         void Save()
         {
             _app.Settings.rules = _rules.Clone().Sanitize();
+            _app.Settings.devMode = _devMode;
             _app.SaveSettings();
             _app.ShowMainMenu();
         }
 
+        /// <summary>
+        /// Marks the preset the draft rules match (none after a manual tweak) and describes it. Player options —
+        /// mini-game, animations, hide-and-seek placement — are not part of a preset's identity.
+        /// </summary>
+        void RefreshPresets()
+        {
+            string current = RulesKey(_rules);
+            string match = RulePresets.Names.FirstOrDefault(id => RulesKey(RulePresets.ByName(id)) == current);
+            int i = 0;
+            foreach (VisualElement chip in _presetChips.Children())
+                chip.EnableInClassList("selected", RulePresets.Names[i++] == match);
+            _presetInfo.text = match != null ? L.T(RulePresets.NameKey(match) + ".desc") : L.T("settings.preset_custom");
+        }
+
+        static string RulesKey(RuleSet rules)
+        {
+            RuleSet r = rules.Clone();
+            r.MiniGameMode = MiniGameMode.Specific;
+            r.MiniGameId = "";
+            r.AnimationsFast = false;
+            r.HideSeekAutoPlaceForHuman = false;
+            return JsonUtility.ToJson(r);
+        }
+
         void BuildForm()
         {
-            _form.Clear();
+            _devForm.Clear();
             RuleSet r = _rules;
+            RefreshPresets();
+            if (!_devMode) return;
 
             Section(L.T("settings.section.power"));
             FloatRow(L.T("settings.power.pawn"), () => r.PawnPower, v => r.PawnPower = v);
@@ -122,7 +172,6 @@ namespace PawnStorm.Game
                 () => Math.Max(0, games.FindIndex(g => g.Id == r.MiniGameId)),
                 i => r.MiniGameId = games[i].Id);
             BoolRow(L.T("settings.hideseek_auto_place"), () => r.HideSeekAutoPlaceForHuman, v => r.HideSeekAutoPlaceForHuman = v);
-            BoolRow(L.T("settings.fast_animations"), () => r.AnimationsFast, v => r.AnimationsFast = v);
 
             Section(L.T("settings.section.clock"));
             EnumRow(L.T("settings.clock_during_duel"), () => r.ClockDuringDuel, v => r.ClockDuringDuel = v,
@@ -137,11 +186,11 @@ namespace PawnStorm.Game
 
         // ---- row builders ----
 
-        void Section(string title) => Ui.Lbl(title, "settings-section", _form);
+        void Section(string title) => Ui.Lbl(title, "settings-section", _devForm);
 
         VisualElement Row(string label)
         {
-            VisualElement row = Ui.El("settings-row", _form);
+            VisualElement row = Ui.El("settings-row", _devForm);
             Ui.Lbl(label, "settings-label", row);
             return row;
         }
@@ -150,7 +199,7 @@ namespace PawnStorm.Game
         {
             var field = new FloatField { value = get() };
             field.AddToClassList("settings-field");
-            field.RegisterValueChangedCallback(e => set(e.newValue));
+            field.RegisterValueChangedCallback(e => { set(e.newValue); RefreshPresets(); });
             Row(label).Add(field);
         }
 
@@ -158,7 +207,7 @@ namespace PawnStorm.Game
         {
             var field = new IntegerField { value = get() };
             field.AddToClassList("settings-field");
-            field.RegisterValueChangedCallback(e => set(e.newValue));
+            field.RegisterValueChangedCallback(e => { set(e.newValue); RefreshPresets(); });
             Row(label).Add(field);
         }
 
@@ -166,7 +215,7 @@ namespace PawnStorm.Game
         {
             var toggle = new Toggle { value = get() };
             toggle.AddToClassList("settings-toggle");
-            toggle.RegisterValueChangedCallback(e => set(e.newValue));
+            toggle.RegisterValueChangedCallback(e => { set(e.newValue); RefreshPresets(); });
             Row(label).Add(toggle);
         }
 
@@ -181,7 +230,7 @@ namespace PawnStorm.Game
         {
             var dd = new DropdownField(texts, get());
             dd.AddToClassList("settings-field");
-            dd.RegisterValueChangedCallback(_ => set(dd.index));
+            dd.RegisterValueChangedCallback(_ => { set(dd.index); RefreshPresets(); });
             Row(label).Add(dd);
         }
 

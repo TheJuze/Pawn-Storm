@@ -2,7 +2,9 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using PawnStorm.Core;
+using Unity.Properties;
 using UnityEngine;
+using UnityEngine.Localization;
 using UnityEngine.UIElements;
 
 namespace PawnStorm.Game
@@ -38,6 +40,43 @@ namespace PawnStorm.Game
         {
             var e = El(classes, parent);
             e.style.backgroundImage = assets.Piece(type, side);
+            return e;
+        }
+
+        /// <summary>Instantiates a UXML screen layout, stretched to fill its parent.</summary>
+        public static VisualElement Layout(VisualTreeAsset asset, VisualElement parent = null)
+        {
+            TemplateContainer t = asset.Instantiate();
+            t.style.flexGrow = 1;
+            ResolveLocalized(t);
+            parent?.Add(t);
+            return t;
+        }
+
+        /// <summary>
+        /// Applies the layout's LocalizedString bindings right away. The bindings themselves update on the next panel
+        /// update, which would show the UXML placeholder text for a frame; the string table is already loaded
+        /// (<see cref="L.Load"/>), so the lookup here is synchronous.
+        /// </summary>
+        static void ResolveLocalized(VisualElement e)
+        {
+            foreach (BindingInfo info in e.GetBindingInfos())
+                if (info.binding is LocalizedString text)
+                {
+                    VisualElement target = e;
+                    PropertyContainer.TrySetValue(ref target, info.bindingId, text.GetLocalizedString());
+                }
+            foreach (VisualElement child in e.Children()) ResolveLocalized(child);
+        }
+
+        /// <summary>
+        /// The element named <paramref name="name"/> that code relies on; logs which one is missing when a layout
+        /// was edited without it.
+        /// </summary>
+        public static T Get<T>(VisualElement root, string name) where T : VisualElement
+        {
+            T e = root.Q<T>(name);
+            if (e == null) Debug.LogError($"[Pawn Storm] UXML layout has no {typeof(T).Name} named '{name}'.");
             return e;
         }
 
