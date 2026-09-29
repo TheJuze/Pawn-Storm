@@ -18,6 +18,7 @@ Unity 6000.6 · URP 2D · Input System · C#.
 6. Small tasks (typos, comments, one-line tweaks): skip Codex, still compile-check in Unity.
 7. **Built-in first.** Before writing a helper, component or system, check whether Unity or an installed package already does it (UI Toolkit control, Localization, Input System, scheduler…). Use that; write your own only when it can't do the job, and say why in a one-line comment. Prefer the current API over one Unity marks obsolete or "consider migrating". A new package needs the user's OK.
 8. **English is the project language.** Code, comments, commit messages, README and docs are written in English. In the game English is the base locale (`en` column of `strings.csv`); other languages are translations of it. Chat with the user may be in any language.
+9. **Bump the version on every merge into `main`.** Raise `PlayerSettings.bundleVersion` (`major.minor.patch`) through the Editor, commit it in the merge: new feature → minor (`1.2.0` → `1.3.0`), fixes only → patch (`1.2.0` → `1.2.1`), major only on the user's word. Settings shows it next to the build time, so the live build can be identified.
 
 ## Cross-check loop (`/crosscheck <task>`)
 1. **Plan**: short plan. For large or architectural tasks, send the plan to Codex before writing code.

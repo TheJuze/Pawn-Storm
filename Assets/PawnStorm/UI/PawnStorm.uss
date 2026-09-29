@@ -322,6 +322,7 @@
 .settings-note { color: #9ac56a; min-height: 24px; }
 .settings-preset-info { color: var(--text); font-size: 18px; white-space: normal; margin: -4px 0 4px 6px; }
 .settings-buttons { flex-direction: row; justify-content: flex-end; }
+.settings-version { flex-grow: 1; -unity-text-align: middle-left; font-size: 14px; color: #6f6d6a; }
 
 /* ---------- game history ---------- */
 .history-card { width: 760px; }

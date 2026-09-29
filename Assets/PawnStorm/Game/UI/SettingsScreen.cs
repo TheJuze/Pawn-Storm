@@ -89,6 +89,7 @@ namespace PawnStorm.Game
 
             _note = Ui.Get<Label>(layout, "note");
             _note.text = "";
+            Ui.Get<Label>(layout, "version").text = BuildInfo.Text;
             Ui.OnClick(layout, "save", Save);
             Ui.OnClick(layout, "cancel", _app.ShowMainMenu);
 

@@ -2,7 +2,7 @@
     <Style src="PawnStorm.uss" />
     <!-- Settings. Code (SettingsScreen.cs) looks up: language-chips, preset-chips (both filled by code),
          reset-default,preset-info, nickname, nickname2, duel-animation, duel-auto-start, duel-auto-start-pause, dev-mode, dev-form (dev-mode rows, filled by code),
-         note, save, cancel. -->
+         note, version, save, cancel. -->
     <ui:VisualElement class="app settings-screen">
         <ui:VisualElement class="settings-card">
             <ui:Label text="Settings" class="menu-title settings-title">
@@ -96,6 +96,7 @@
 
             <ui:Label name="note" class="settings-note" />
             <ui:VisualElement class="settings-buttons">
+                <ui:Label name="version" class="settings-version" />
                 <ui:Button name="save" text="Save" class="btn primary">
                     <Bindings>
                         <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="settings.save" />
