@@ -28,7 +28,8 @@
   имена фигур — `PieceNames.Name/Lower/Accusative` (тоже `Msg`). `Game` резолвит через статический `L.T(key/Msg, args)`
   в таблицу строк «PawnStorm» (`Assets/PawnStorm/Localization/strings.csv`, ключ,en,ru — источник правды, импортируется
   идемпотентным **Pawn Storm ▸ Import Localization**, как `RulesConfig`/`MiniGameRegistry` через `PawnStormSetup`).
-  Язык хранится в `UserSettings.language`; при первом запуске выбирается по `Application.systemLanguage`.
+  Язык хранится в `UserSettings.language`; пока игрок язык не выбрал, его определяют селекторы локали пакета
+  (аргумент `-language=`, язык системы, иначе английский).
   Экран настроек переключает язык без потери черновика правил — просто перестраивает себя на месте (`Root.Clear()`).
 
 ## Структура папок
