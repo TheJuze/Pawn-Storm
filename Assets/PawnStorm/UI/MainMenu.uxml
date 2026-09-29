@@ -17,7 +17,7 @@
                     <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.time_control" />
                 </Bindings>
             </ui:Label>
-            <ui:VisualElement name="time-chips" class="chips" />
+            <ui:ToggleButtonGroup name="time-chips" class="chips" />
             <ui:VisualElement name="custom-tc" class="custom-tc">
                 <ui:IntegerField name="custom-minutes" label="Minutes" value="7">
                     <Bindings>
@@ -37,7 +37,7 @@
                 </Bindings>
             </ui:Label>
             <ui:VisualElement class="chips">
-                <ui:VisualElement name="color-chips" class="chips">
+                <ui:ToggleButtonGroup name="color-chips" class="chips">
                     <ui:Button text="White" class="chip">
                         <Bindings>
                             <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="side.white" />
@@ -53,13 +53,13 @@
                             <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.random_color" />
                         </Bindings>
                     </ui:Button>
-                </ui:VisualElement>
+                </ui:ToggleButtonGroup>
                 <!-- Texts ("Level N") are set by code. -->
-                <ui:VisualElement name="level-chips" class="chips">
+                <ui:ToggleButtonGroup name="level-chips" class="chips">
                     <ui:Button text="Level 1" class="chip" />
                     <ui:Button text="Level 2" class="chip" />
                     <ui:Button text="Level 3" class="chip" />
-                </ui:VisualElement>
+                </ui:ToggleButtonGroup>
             </ui:VisualElement>
 
             <ui:Button name="play-ai" text="Play vs AI" class="btn primary menu-btn">

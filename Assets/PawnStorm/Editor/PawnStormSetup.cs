@@ -220,12 +220,15 @@ namespace PawnStorm.EditorTools
             AppRoot app = Object.FindAnyObjectByType<AppRoot>();
             GameObject appGo = app != null ? app.gameObject : new GameObject("App");
             // Explicit checks: `??` would not see Unity's "fake null" for missing components.
-            var doc = appGo.GetComponent<UIDocument>();
-            if (doc == null) doc = appGo.AddComponent<UIDocument>();
+            // UIDocument is superseded by PanelRenderer (Unity 6.6); an old scene is migrated here.
+            var oldDoc = appGo.GetComponent<UIDocument>();
+            if (oldDoc != null) Object.DestroyImmediate(oldDoc);
+            var renderer = appGo.GetComponent<PanelRenderer>();
+            if (renderer == null) renderer = appGo.AddComponent<PanelRenderer>();
             // Via SerializedObject: the panelSettings property setter does not persist in edit mode.
-            var docSo = new SerializedObject(doc);
-            docSo.FindProperty("m_PanelSettings").objectReferenceValue = panel;
-            docSo.ApplyModifiedPropertiesWithoutUndo();
+            var rendererSo = new SerializedObject(renderer);
+            rendererSo.FindProperty("m_PanelSettings").objectReferenceValue = panel;
+            rendererSo.ApplyModifiedPropertiesWithoutUndo();
             if (appGo.GetComponent<AudioSource>() == null) appGo.AddComponent<AudioSource>();
             if (appGo.GetComponent<Sfx>() == null) appGo.AddComponent<Sfx>();
             if (app == null) app = appGo.AddComponent<AppRoot>();

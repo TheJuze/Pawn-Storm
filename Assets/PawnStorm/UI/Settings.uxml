@@ -17,7 +17,7 @@
                         <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="settings.language" />
                     </Bindings>
                 </ui:Label>
-                <ui:VisualElement name="language-chips" class="chips" />
+                <ui:ToggleButtonGroup name="language-chips" class="chips" />
             </ui:VisualElement>
 
             <ui:VisualElement class="chips">
@@ -26,7 +26,7 @@
                         <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="settings.presets" />
                     </Bindings>
                 </ui:Label>
-                <ui:VisualElement name="preset-chips" class="chips" />
+                <ui:ToggleButtonGroup name="preset-chips" class="chips" allow-empty-selection="true" />
                 <ui:Button name="reset-default" text="Reset to default" class="chip">
                     <Bindings>
                         <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="settings.reset_default" />

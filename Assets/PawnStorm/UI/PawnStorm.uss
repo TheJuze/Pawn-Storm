@@ -61,7 +61,16 @@
     margin: 3px;
     min-width: 72px;
 }
-.chip.selected { border-color: var(--accent); background-color: #3a4a2a; }
+/* Chip rows are ToggleButtonGroups: the selected chip is :checked. The group's own look (joined segments, field
+   margins) is replaced by separate chips; the column direction keeps the inner container full-width so a long row
+   (time controls) wraps by the card's width. */
+.chips.unity-toggle-button-group { flex-direction: column; margin: 0; }
+.chips > .unity-button-group { flex-direction: row; flex-wrap: wrap; flex-grow: 1; }
+/* Outranks ".app .unity-base-field__input" (the text-field look), which the group's container also carries. */
+.app .chips > .unity-button-group { background-color: transparent; border-width: 0; padding: 0; }
+.chips > .chips > .unity-button-group { flex-wrap: nowrap; }
+.chips .chip { border-radius: 4px; border-width: 2px; margin: 3px; }
+.chips .chip:checked { border-color: var(--accent); background-color: #3a4a2a; }
 .custom-tc { flex-direction: row; margin-bottom: 12px; }
 .custom-tc > * { flex-grow: 1; }
 .menu-btn { margin-top: 8px; padding: 14px; font-size: 20px; }

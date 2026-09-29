@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using PawnStorm.Core;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 using Position = PawnStorm.Core.Position;
 
@@ -48,6 +47,7 @@ namespace PawnStorm.Game
         readonly Dialogs _dialogs;
         readonly MiniGameHost _host;
         readonly CancellationTokenSource _life = new CancellationTokenSource();
+        readonly GameInput _input = GameInput.Create();
 
         readonly BoardView _board;
         readonly PlayerPanel _top, _bottom;
@@ -135,6 +135,7 @@ namespace PawnStorm.Game
             VisualElement overlay = Ui.El("overlay", Root);
             overlay.pickingMode = PickingMode.Ignore;
             _dialogs = new Dialogs(overlay, _assets);
+            _dialogs.ShowElementTooltips(Root);
             _host = new MiniGameHost(_assets, overlay, app.transform, _dialogs);
 
             _s = CreateSession(config, _host);
@@ -753,26 +754,25 @@ namespace PawnStorm.Game
         {
             _s.Tick();
             UpdateClocks();
-            _dialogs.Tick();
 
-            Keyboard kb = Keyboard.current;
-            if (kb == null) return;
+            if (_input == null) return;
+            bool back = _input.Back.WasPressedThisFrame();
             if (_host.DuelOpen)
             {
-                if (kb.escapeKey.wasPressedThisFrame) _host.RequestWithdraw();
+                if (back) _host.RequestWithdraw();
                 return;
             }
             if (_dialogs.OpenCount > 0)
             {
-                if (kb.escapeKey.wasPressedThisFrame) _dialogs.CloseTop();
+                if (back) _dialogs.CloseTop();
                 return;
             }
-            if (kb.escapeKey.wasPressedThisFrame && (_selected >= 0 || _inspected >= 0)) { _selected = _inspected = -1; Refresh(); return; }
-            if (kb.leftArrowKey.wasPressedThisFrame) StepView(-1);
-            else if (kb.rightArrowKey.wasPressedThisFrame) StepView(+1);
-            else if (kb.homeKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) SetView(-1);
-            else if (kb.endKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame) SetView(Live);
-            else if (kb.fKey.wasPressedThisFrame) { _flipped = !_flipped; Refresh(); }
+            if (back && (_selected >= 0 || _inspected >= 0)) { _selected = _inspected = -1; Refresh(); return; }
+            if (_input.PreviousMove.WasPressedThisFrame()) StepView(-1);
+            else if (_input.NextMove.WasPressedThisFrame()) StepView(+1);
+            else if (_input.FirstMove.WasPressedThisFrame()) SetView(-1);
+            else if (_input.LastMove.WasPressedThisFrame()) SetView(Live);
+            else if (_input.FlipBoard.WasPressedThisFrame()) { _flipped = !_flipped; Refresh(); }
         }
 
         public void Dispose()

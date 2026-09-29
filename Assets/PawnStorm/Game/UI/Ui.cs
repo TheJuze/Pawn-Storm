@@ -36,6 +36,25 @@ namespace PawnStorm.Game
             return b;
         }
 
+        /// <summary>
+        /// Marks chip <paramref name="index"/> of a single-choice <see cref="ToggleButtonGroup"/> as selected (none if
+        /// out of range), without raising its change event.
+        /// </summary>
+        public static void SelectChip(ToggleButtonGroup group, int index)
+        {
+            int count = group.contentContainer.childCount;
+            var state = new ToggleButtonGroupState(0, count);
+            if (index >= 0 && index < count) state[index] = true;
+            group.SetValueWithoutNotify(state);
+        }
+
+        /// <summary>Index of the selected chip in a single-choice group's state, -1 if none.</summary>
+        public static int SelectedChip(ToggleButtonGroupState state)
+        {
+            for (int i = 0; i < state.length; i++) if (state[i]) return i;
+            return -1;
+        }
+
         public static VisualElement PieceIcon(GameAssets assets, PieceType type, Side side, string classes = "piece-icon", VisualElement parent = null)
         {
             var e = El(classes, parent);

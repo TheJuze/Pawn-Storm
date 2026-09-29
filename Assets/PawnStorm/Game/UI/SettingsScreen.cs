@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using PawnStorm.Core;
 using UnityEngine;
+using UnityEngine.Localization;
+using UnityEngine.Localization.Settings;
 using UnityEngine.UIElements;
 
 namespace PawnStorm.Game
@@ -17,7 +19,7 @@ namespace PawnStorm.Game
         readonly AppRoot _app;
         VisualElement _devForm;
         Label _note, _presetInfo;
-        VisualElement _presetChips;
+        ToggleButtonGroup _presetChips;
         RuleSet _rules;
         bool _devMode;
 
@@ -39,19 +41,28 @@ namespace PawnStorm.Game
             Root.Clear();
             VisualElement layout = Ui.Layout(_app.Assets.settingsScreen, Root);
 
-            VisualElement lang = Ui.Get<VisualElement>(layout, "language-chips");
-            foreach (var locale in _app.Languages)
+            var lang = Ui.Get<ToggleButtonGroup>(layout, "language-chips");
+            List<Locale> locales = _app.Languages.ToList();
+            foreach (Locale l in locales)
+                Ui.Btn(l.Identifier.CultureInfo?.NativeName ?? l.Identifier.Code, null, "chip", lang);
+            Ui.SelectChip(lang, locales.IndexOf(LocalizationSettings.SelectedLocale));
+            lang.RegisterValueChangedCallback(e =>
             {
-                var l = locale;
-                Ui.Btn(l.Identifier.CultureInfo?.NativeName ?? l.Identifier.Code, () => _app.SetLanguage(l.Identifier.Code, Rebuild), "chip", lang);
-            }
+                int chip = Ui.SelectedChip(e.newValue);
+                if (chip >= 0) _app.SetLanguage(locales[chip].Identifier.Code, Rebuild);
+            });
 
-            _presetChips = Ui.Get<VisualElement>(layout, "preset-chips");
+            _presetChips = Ui.Get<ToggleButtonGroup>(layout, "preset-chips");
             foreach (string id in RulePresets.Names)
+                Ui.Btn(L.T(RulePresets.NameKey(id)), null, "chip", _presetChips);
+            _presetChips.RegisterValueChangedCallback(e =>
             {
-                string presetId = id;
-                Ui.Btn(L.T(RulePresets.NameKey(presetId)), () => ApplyPreset(RulePresets.ByName(presetId), L.T(RulePresets.NameKey(presetId))), "chip", _presetChips);
-            }
+                int chip = Ui.SelectedChip(e.newValue);
+                // Clicking the matched preset again unselects it; the match is re-marked instead.
+                if (chip < 0) { RefreshPresets(); return; }
+                string presetId = RulePresets.Names[chip];
+                ApplyPreset(RulePresets.ByName(presetId), L.T(RulePresets.NameKey(presetId)));
+            });
             Button reset = Ui.OnClick(layout, "reset-default", () =>
             {
                 // Unlike a preset, a reset restores the player options (mini-game, animations…) too.
@@ -106,9 +117,7 @@ namespace PawnStorm.Game
         {
             string current = RulesKey(_rules);
             string match = RulePresets.Names.FirstOrDefault(id => RulesKey(RulePresets.ByName(id)) == current);
-            int i = 0;
-            foreach (VisualElement chip in _presetChips.Children())
-                chip.EnableInClassList("selected", RulePresets.Names[i++] == match);
+            Ui.SelectChip(_presetChips, match != null ? Array.IndexOf(RulePresets.Names, match) : -1);
             _presetInfo.text = match != null ? L.T(RulePresets.NameKey(match) + ".desc") : L.T("settings.preset_custom");
         }
 
