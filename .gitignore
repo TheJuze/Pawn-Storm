@@ -115,3 +115,6 @@ InitTestScene*.unity*
 
 # Burst WebGL build output
 /[Dd]ata/
+
+# Build time stamp written by BuildInfoStamp during a player build
+/Assets/PawnStorm/Resources/build_info.txt*
