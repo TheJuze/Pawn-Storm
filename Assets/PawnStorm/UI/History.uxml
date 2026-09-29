@@ -1,0 +1,26 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="PawnStorm.uss" />
+    <!-- Game history. Code (HistoryScreen.cs) looks up: list (one row per saved game, filled by code), empty, back. -->
+    <ui:VisualElement class="app settings-screen">
+        <ui:VisualElement class="settings-card history-card">
+            <ui:Label text="Game history" class="menu-title settings-title">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="history.title" />
+                </Bindings>
+            </ui:Label>
+            <ui:Label name="empty" text="No finished games yet." class="history-empty">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="history.empty" />
+                </Bindings>
+            </ui:Label>
+            <ui:ScrollView name="list" class="settings-form history-list" />
+            <ui:VisualElement class="settings-buttons">
+                <ui:Button name="back" text="Back" class="btn">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="history.back" />
+                    </Bindings>
+                </ui:Button>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

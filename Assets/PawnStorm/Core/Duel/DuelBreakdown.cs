@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace PawnStorm.Core
@@ -24,6 +25,10 @@ namespace PawnStorm.Core
         public int PressureCount;
         /// <summary>Subtracted from D, already capped.</summary>
         public float Pressure;
+        /// <summary>Each defender's helper and what it adds, before the rounding and the cap.</summary>
+        public readonly List<(PieceType Type, float Share)> Supporters = new List<(PieceType, float)>();
+        /// <summary>Each attacker's helper and what it takes off, before the rounding and the cap.</summary>
+        public readonly List<(PieceType Type, float Share)> Pressers = new List<(PieceType, float)>();
         /// <summary>A = a + underdog.</summary>
         public float Attack;
         /// <summary>D, never below 0.</summary>

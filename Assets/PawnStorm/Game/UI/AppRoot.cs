@@ -28,6 +28,8 @@ namespace PawnStorm.Game
         public Sfx Sfx { get; private set; }
         /// <summary>User preferences (rules, sound, display, last time control), persisted as JSON.</summary>
         public UserSettings Settings { get; private set; }
+        /// <summary>Finished games kept on this device.</summary>
+        public GameHistoryStore History { get; private set; }
 
         void Awake()
         {
@@ -52,7 +54,9 @@ namespace PawnStorm.Game
         IEnumerator Boot()
         {
             yield return LocalizationSettings.InitializationOperation;
+            SettingsStore.CopyFromOldProductFolder(SettingsStore.DefaultPath);
             Settings = SettingsStore.Load(SettingsStore.DefaultPath, CreateDefaultRules());
+            History = new GameHistoryStore(GameHistoryStore.DefaultDir);
             ApplyLocale();
             yield return L.Load();
             Sfx.Enabled = Settings.sound;
@@ -155,6 +159,11 @@ namespace PawnStorm.Game
         public void ShowSettings() => Show(() => new SettingsScreen(this));
 
         public void StartGame(GameConfig config) => Show(() => new GameScreen(this, config));
+
+        public void ShowHistory() => Show(() => new HistoryScreen(this));
+
+        /// <summary>Opens a saved game read-only in the game screen.</summary>
+        public void ReviewGame(PgnGame game) => StartGame(new GameConfig { Review = game });
 
         void Show(Func<IScreen> create)
         {

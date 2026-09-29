@@ -1167,6 +1167,102 @@ MonoBehaviour:
     m_Key: settings.duel_auto_start_pause
     m_Metadata:
       m_Items: []
+  - m_Id: 606848070705152
+    m_Key: duel.details
+    m_Metadata:
+      m_Items: []
+  - m_Id: 606848095870976
+    m_Key: duel.details_hide
+    m_Metadata:
+      m_Items: []
+  - m_Id: 606848095870977
+    m_Key: duel.mine.lose
+    m_Metadata:
+      m_Items: []
+  - m_Id: 606848095870978
+    m_Key: duel.mine.tie
+    m_Metadata:
+      m_Items: []
+  - m_Id: 606848095870979
+    m_Key: duel.mine.win
+    m_Metadata:
+      m_Items: []
+  - m_Id: 606848095870980
+    m_Key: menu.custom_time.title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 612353040179200
+    m_Key: duel.title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 612353065345024
+    m_Key: duel.who_attacks
+    m_Metadata:
+      m_Items: []
+  - m_Id: 615496851382272
+    m_Key: duel.legend.defender_underdog
+    m_Metadata:
+      m_Items: []
+  - m_Id: 615496876548096
+    m_Key: duel.legend.pressure
+    m_Metadata:
+      m_Items: []
+  - m_Id: 615496876548097
+    m_Key: duel.legend.support
+    m_Metadata:
+      m_Items: []
+  - m_Id: 615496876548098
+    m_Key: duel.legend.underdog
+    m_Metadata:
+      m_Items: []
+  - m_Id: 620895063236608
+    m_Key: player.default
+    m_Metadata:
+      m_Items: []
+  - m_Id: 620895088402432
+    m_Key: player.default2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 620895088402433
+    m_Key: settings.nickname
+    m_Metadata:
+      m_Items: []
+  - m_Id: 620895088402434
+    m_Key: settings.nickname2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 621991072620544
+    m_Key: duel.result.tie
+    m_Metadata:
+      m_Items: []
+  - m_Id: 694171051483136
+    m_Key: history.back
+    m_Metadata:
+      m_Items: []
+  - m_Id: 694171076648960
+    m_Key: history.counts
+    m_Metadata:
+      m_Items: []
+  - m_Id: 694171076648961
+    m_Key: history.empty
+    m_Metadata:
+      m_Items: []
+  - m_Id: 694171076648962
+    m_Key: history.result.draw
+    m_Metadata:
+      m_Items: []
+  - m_Id: 694171076648963
+    m_Key: history.result.loss
+    m_Metadata:
+      m_Items: []
+  - m_Id: 694171076648964
+    m_Key: history.result.win
+    m_Metadata:
+      m_Items: []
+  - m_Id: 694171076648965
+    m_Key: history.title
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

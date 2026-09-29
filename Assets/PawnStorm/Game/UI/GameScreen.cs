@@ -30,6 +30,8 @@ namespace PawnStorm.Game
         public int AiLevel = 2;
         /// <summary>Optional start position (FEN); null = standard start.</summary>
         public string StartFen;
+        /// <summary>A finished game from the history, shown read-only; null = a new game.</summary>
+        public PgnGame Review;
     }
 
     /// <summary>
@@ -52,7 +54,6 @@ namespace PawnStorm.Game
         readonly BoardView _board;
         readonly PlayerPanel _top, _bottom;
         readonly MoveListView _moves;
-        readonly Label _infoTurn, _infoCheck, _infoDuel, _infoHover;
         readonly Button _takeback, _abort, _draw, _resign, _openDuel;
 
         bool _flipped;
@@ -66,7 +67,6 @@ namespace PawnStorm.Game
         readonly List<Move> _threats = new List<Move>(), _threatsBlocked = new List<Move>();
         Position _threatPos;
         int _hover = -1;
-        Vector2 _hoverPos;
         int _seenAttempts;
         bool _endShown;
         readonly bool[] _lowBeeped = new bool[2];
@@ -98,6 +98,13 @@ namespace PawnStorm.Game
             _top = new PlayerPanel(_assets);
             side.Add(_top);
 
+            var autoStart = new Toggle(L.T("duel.auto_start")) { value = config.Rules.DuelAutoStart };
+            autoStart.AddToClassList("duel-autostart");
+            autoStart.RegisterValueChangedCallback(e => SaveAutoStart(e.newValue));
+            // A reviewed game is read-only: its rules and the player's settings stay as they are.
+            if (config.Review != null) autoStart.style.display = DisplayStyle.None;
+            side.Add(autoStart);
+
             VisualElement movesBox = Ui.El("moves-box", side);
             _moves = new MoveListView();
             movesBox.Add(_moves);
@@ -127,22 +134,24 @@ namespace PawnStorm.Game
                 p.Advantage.RegisterCallback<PointerLeaveEvent>(_ => _dialogs.HideTooltip());
             }
 
-            VisualElement info = Ui.El("info-box", side);
-            _infoTurn = Ui.Lbl("", "info-turn", info);
-            _infoCheck = Ui.Lbl("", "info-check", info);
-            _infoDuel = Ui.Lbl("", "info-duel", info);
-            _openDuel = Ui.Btn(L.T("action.open_duel"), OpenShownDuel, "btn info-open-duel", info);
-            _infoHover = Ui.Lbl("", "info-hover", info);
+            // Always shown (disabled until the first duel), so browsing the history never resizes the panel.
+            _openDuel = Ui.Btn(L.T("action.open_duel"), OpenShownDuel, "btn info-open-duel", side);
 
             VisualElement overlay = Ui.El("overlay", Root);
             overlay.pickingMode = PickingMode.Ignore;
             _dialogs = new Dialogs(overlay, _assets);
             _dialogs.ShowElementTooltips(Root);
-            _host = new MiniGameHost(_assets, overlay, app.transform, _dialogs, SaveAutoStart);
+            _host = new MiniGameHost(_assets, overlay, app.transform, _dialogs);
 
             _s = CreateSession(config, _host);
             _s.Changed += Refresh;
             _s.Notice += OnNotice;
+            if (IsReview)
+            {
+                // A saved game opens on its final position, silently: no end sounds, no result window, not saved again.
+                _endShown = true;
+                _seenAttempts = _s.Record.Turns.Sum(t => t.Attempts.Count);
+            }
 
             _board.SquareClicked += OnSquareClicked;
             _board.SquareHovered += OnSquareHovered;
@@ -156,18 +165,25 @@ namespace PawnStorm.Game
             _s.Start(); // an AI playing white moves now
         }
 
+        bool IsReview => _config.Review != null;
+
         IGameSession CreateSession(GameConfig c, IDuelInteraction host)
         {
             List<IDuelResolver> resolvers = _app.Resolvers();
+            if (c.Review != null) return new ReplaySession(c.Review, resolvers);
             var random = new SeededRandom((ulong)DateTime.Now.Ticks);
             var time = new StopwatchTimeSource();
             if (c.Mode == GameMode.VsAI)
                 return new VsAISession(c.Rules, c.TimeControl, time, random, host, c.HumanSide, c.AiLevel, resolvers,
-                    humanName: L.T("player.you"), aiName: L.T("player.ai_level", c.AiLevel), start: Start(c),
+                    humanName: Nickname(_app.Settings.nickname, "player.default"), aiName: L.T("player.ai_level", c.AiLevel), start: Start(c),
                     runner: MainThreadAiRunner.ForPlatform);
             return new LocalHotSeatSession(c.Rules, c.TimeControl, time, random, host, resolvers,
-                whiteName: L.T("side.white"), blackName: L.T("side.black"), start: Start(c));
+                whiteName: Nickname(_app.Settings.nickname, "player.default"),
+                blackName: Nickname(_app.Settings.nickname2, "player.default2"), start: Start(c));
         }
+
+        /// <summary>A nickname from the settings, or the localized default name when it is empty.</summary>
+        static string Nickname(string saved, string defaultKey) => string.IsNullOrWhiteSpace(saved) ? L.T(defaultKey) : saved.Trim();
 
         static Position Start(GameConfig c) => string.IsNullOrEmpty(c.StartFen) ? null : Fen.Parse(c.StartFen);
 
@@ -259,7 +275,7 @@ namespace PawnStorm.Game
             _draw.SetEnabled(!over && _s.CanOfferDraw(ActorForOffers));
             _resign.SetEnabled(!over);
 
-            RefreshInfo(live);
+            RefreshOpenDuel();
             PlaySounds();
             HandlePendingRequests();
             if (over) _picker?.Cancel(); // an open promotion picker is meaningless now
@@ -267,6 +283,7 @@ namespace PawnStorm.Game
             {
                 _endShown = true;
                 _app.Sfx.GameEnd();
+                SaveToHistory();
                 ShowEndDialog();
             }
         }
@@ -315,30 +332,16 @@ namespace PawnStorm.Game
             }
         }
 
-        void RefreshInfo(bool live)
+        /// <summary>The "Open last duel" button: enabled once there is a duel up to the shown move, which it names on hover.</summary>
+        void RefreshOpenDuel()
         {
-            GameStatus st = _s.Match.Status;
-            Side stm = SideToMove;
-            string turn;
-            if (_s.Phase == SessionPhase.GameOver) turn = UiText.ResultLine(st);
-            else if (SingleHuman is Side h) turn = L.T("status.you_play", UiText.SideIns(h), L.T(stm == h ? "status.your_move" : "status.opponent_move"));
-            else turn = L.T("status.side_to_move", UiText.SideGen(stm));
-            if (_s.Phase == SessionPhase.Dueling) turn += " · " + L.T("status.dueling");
-            else if (_s.Phase == SessionPhase.AwaitingPromotion) turn += " · " + L.T("status.choosing_promotion");
-            else if (_s.Match.IsRetry && _s.Phase != SessionPhase.GameOver) turn += " · " + L.T("status.retry");
-            if (!live) turn = L.T("status.history_view", turn);
-            _infoTurn.text = turn;
-            Position now = _s.Match.Position;
-            Side other = stm.Opponent();
-            _infoCheck.text = _s.Phase == SessionPhase.GameOver ? ""
-                : st.InCheck ? L.T("status.check")
-                : now.KingSquare(other) >= 0 && Attacks.InCheck(now, other) ? L.T("status.check_to", UiText.SideGen(other)) : "";
             var duel = DuelForView();
-            bool ownTurn = !live && duel.HasValue && duel.Value.turn == _view;
-            _infoDuel.text = duel.HasValue ? L.T(ownTurn ? "status.duel_this_turn" : "status.last_duel", UiText.DuelSummary(duel.Value.ply)) : "";
-            _openDuel.style.display = duel.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
-            _infoHover.text = HoverText(out _);
+            _openDuel.SetEnabled(duel.HasValue);
+            _openDuel.tooltip = duel.HasValue ? UiText.DuelSummary(duel.Value.ply) : null;
         }
+
+        /// <summary>Whose win / lose the duel windows show: the local human, or on a shared device the attacker.</summary>
+        Side Me(Side attacker) => SingleHuman ?? attacker;
 
         void PlaySounds()
         {
@@ -425,6 +428,7 @@ namespace PawnStorm.Game
         /// <summary>The auto-start checkbox of a duel window: kept for this game and saved for the next ones.</summary>
         void SaveAutoStart(bool on)
         {
+            if (IsReview) return;
             _s.Rules.DuelAutoStart = on;
             _app.Settings.rules.DuelAutoStart = on;
             _app.SaveSettings();
@@ -468,8 +472,8 @@ namespace PawnStorm.Game
                 Msg mate = _s.Match.MateWarning(move);
                 if (mate != null)
                 {
-                    bool sure = await _dialogs.Confirm(L.T("dialog.risky_capture.title"),
-                        L.T("dialog.risky_capture.text", L.T(mate)), L.T("action.attack"), L.T("action.cancel"), _life.Token);
+                    bool sure = await _dialogs.ConfirmDanger(L.T("dialog.risky_capture.title"),
+                        L.T(mate), L.T("action.attack"), L.T("action.cancel"), _life.Token);
                     if (!sure) return;
                 }
                 await _s.SubmitMove(move);
@@ -485,9 +489,7 @@ namespace PawnStorm.Game
         void OnSquareHovered(int sq, Vector2 pos)
         {
             _hover = sq;
-            _hoverPos = pos;
-            string text = HoverText(out VisualElement tooltip);
-            _infoHover.text = text;
+            VisualElement tooltip = BlockedTooltip();
             if (tooltip != null) _dialogs.ShowTooltip(tooltip, pos); else _dialogs.HideTooltip();
             Refresh();
         }
@@ -522,70 +524,25 @@ namespace PawnStorm.Game
         }
 
         /// <summary>
-        /// Hovered enemy piece: the visual breakdown of the best legal capture (or the selected piece's),
-        /// or — if every capture of it is forbidden — the rule that forbids it.
+        /// Hovered target the rules forbid capturing (from the selected or inspected piece): why. Allowed captures
+        /// show nothing but the chance badge on the board.
         /// </summary>
-        string HoverText(out VisualElement tooltip)
+        VisualElement BlockedTooltip()
         {
-            tooltip = null;
-            if (_hover < 0 || !IsLive) return "";
-            if (_inspected >= 0) return InspectHoverText(out tooltip);
-            if (_s.Phase != SessionPhase.AwaitingMove) return "";
-            Side stm = SideToMove;
-            Position pos = _s.Match.Position;
-            // Chances only for the selected piece: nothing is shown before a piece is chosen.
-            if (!_s.CanMove(stm) || _selected < 0) return "";
-            // Its capture destinations count too (en passant lands on an empty square).
-            bool Aims(Move m) => m.IsCapture && m.From == _selected && (m.To == _hover || m.VictimSquare == _hover);
-
-            var captures = _s.Match.LegalMoves.Where(Aims).ToList();
-            if (captures.Count == 0)
-            {
-                var pseudo = new List<Move>();
-                MoveGenerator.GeneratePseudoLegal(pos, pseudo);
-                Move blocked = pseudo.FirstOrDefault(Aims);
-                if (!blocked.IsCapture) return "";
-                string reason = WhyIllegal(blocked);
-                tooltip = BreakdownView.Blocked(reason);
-                return $"{BreakdownView.BlockedIcon} {L.T("hint.blocked_capture", L.T(PieceNames.Name(pos[blocked.From].Type)), Squares.Name(blocked.From), Squares.Name(_hover), reason)}";
-            }
-            Move best = captures.OrderByDescending(m => _s.PreviewOdds(m).Success).First();
-            DuelOdds odds = _s.PreviewOdds(best);
-            Piece attacker = pos[best.From];
-            DuelBreakdown b = _s.Match.Preview(best);
-            tooltip = BreakdownView.Build(_assets, b, stm, odds, _s.Match.MateWarning(best));
-            return OddsLine(b, odds, attacker.Type, best.From);
-        }
-
-        /// <summary>Hover over a target of the inspected piece: the same breakdown, from that piece's side.</summary>
-        string InspectHoverText(out VisualElement tooltip)
-        {
-            tooltip = null;
+            if (_hover < 0 || !IsLive) return null;
+            // Capture destinations count too (en passant lands on an empty square).
             bool Aims(Move m) => m.To == _hover || m.VictimSquare == _hover;
-            var captures = _threats.Where(Aims).ToList();
-            if (captures.Count == 0)
+            if (_inspected >= 0)
             {
-                Move blocked = _threatsBlocked.FirstOrDefault(Aims);
-                if (!blocked.IsCapture) return "";
-                string reason = WhyIllegal(_threatPos, blocked);
-                tooltip = BreakdownView.Blocked(reason);
-                return $"{BreakdownView.BlockedIcon} {L.T("hint.blocked_capture", L.T(PieceNames.Name(_threatPos[blocked.From].Type)), Squares.Name(blocked.From), Squares.Name(_hover), reason)}";
+                if (_threats.Any(Aims)) return null;
+                Move blockedThreat = _threatsBlocked.FirstOrDefault(Aims);
+                return blockedThreat.IsCapture ? BreakdownView.Blocked(WhyIllegal(_threatPos, blockedThreat)) : null;
             }
-            Move best = captures.OrderByDescending(m => _s.PreviewOdds(_threatPos, m).Success).First();
-            DuelOdds odds = _s.PreviewOdds(_threatPos, best);
-            DuelBreakdown b = DuelMath.Compute(_threatPos, best, _s.Rules);
-            tooltip = BreakdownView.Build(_assets, b, _inspectedSide, odds);
-            return OddsLine(b, odds, _threatPos[best.From].Type, best.From);
-        }
-
-        static string OddsLine(DuelBreakdown b, DuelOdds odds, PieceType attacker, int from)
-        {
-            string who = $"{L.T(PieceNames.Name(attacker))} {Squares.Name(from)}";
-            return b.IsAutoSuccess
-                ? L.T("hint.auto_success_takes", who)
-                : $"{L.T("duel.odds.attack")} {BreakdownView.Pct(odds.Success)}"
-                  + (odds.Draw > 0.0005f ? $" · {L.T("duel.odds.tie")} {BreakdownView.Pct(odds.Draw)}" : "")
-                  + $" · {L.T("duel.odds.defense")} {BreakdownView.Pct(odds.Fail)} ({who})";
+            if (_s.Phase != SessionPhase.AwaitingMove || !_s.CanMove(SideToMove) || _selected < 0) return null;
+            bool FromSelected(Move m) => m.IsCapture && m.From == _selected && Aims(m);
+            if (_s.Match.LegalMoves.Any(FromSelected)) return null;
+            Move blocked = BlockedCapturesFrom(_selected).FirstOrDefault(FromSelected);
+            return blocked.IsCapture ? BreakdownView.Blocked(WhyIllegal(blocked)) : null;
         }
 
         void OnTurnHovered(int index, Vector2 pos)
@@ -597,9 +554,8 @@ namespace PawnStorm.Game
             foreach (PlyRecord a in duels)
             {
                 Ui.Lbl(a.Notation, "tooltip-heading", box);
-                box.Add(BreakdownView.Build(_assets, a.Turn.Duel, a.Turn.MoverSide, a.Odds));
-                string cls = a.Turn.Verdict == DuelVerdict.Success ? "win" : a.Turn.Verdict == DuelVerdict.Draw ? "tie" : "lose";
-                Ui.Lbl(UiText.DuelSummary(a), "tooltip-result " + cls, box);
+                box.Add(BreakdownView.Build(_assets, a.Turn.Duel, a.Turn.MoverSide, a.Odds, Me(a.Turn.MoverSide)));
+                Ui.Lbl(UiText.DuelSummary(a), "tooltip-result " + DuelUi.ResultClass(a.Turn.Verdict, a.Turn.MoverSide, Me(a.Turn.MoverSide)), box);
             }
             _dialogs.ShowTooltip(box, pos);
         }
@@ -631,7 +587,7 @@ namespace PawnStorm.Game
             try
             {
                 foreach (PlyRecord a in t.Attempts.Where(x => x.Turn.HadDuel).ToList())
-                    await _dialogs.ShowPanel(DuelReplayView.Build(_assets, a, t.MoveNumber), _life.Token);
+                    await _dialogs.ShowPanel(DuelReplayView.Build(_assets, a, Me(a.Turn.MoverSide), _dialogs), _life.Token);
             }
             catch (OperationCanceledException) { }
         }
@@ -667,7 +623,7 @@ namespace PawnStorm.Game
         async void OnResign()
         {
             Side side = ActorForOffers;
-            bool yes = await _dialogs.Confirm(L.T("dialog.resign.title"), L.T("dialog.resign.text", UiText.SideNom(side)), L.T("action.resign"), L.T("action.cancel"), _life.Token);
+            bool yes = await _dialogs.ConfirmDanger(L.T("dialog.resign.title"), null, L.T("action.resign"), L.T("action.cancel"), _life.Token);
             if (yes) _s.Resign(side);
         }
 
@@ -688,19 +644,35 @@ namespace PawnStorm.Game
             }
         }
 
+        /// <summary>
+        /// This game as PGN, the same for the export and the history: players, clocks, mode. A reviewed game keeps the
+        /// date it was played.
+        /// </summary>
+        string GamePgn(DateTime date)
+        {
+            ChessClock c = _s.Clock;
+            return Pgn.Write(_s.Record, new PgnInfo
+            {
+                Date = _config.Review?.PlayedAt ?? date,
+                White = _s.Player(Side.White).Name,
+                Black = _s.Player(Side.Black).Name,
+                TimeControl = c.Control,
+                Mode = SingleHuman != null ? SessionMode.VsAI : SessionMode.HotSeat,
+                HumanSide = SingleHuman ?? Side.White,
+                AiLevel = _config.Review?.AiLevel ?? _config.AiLevel,
+                WhiteLeft = c.IsUnlimited ? (TimeSpan?)null : c.Remaining(Side.White),
+                BlackLeft = c.IsUnlimited ? (TimeSpan?)null : c.Remaining(Side.Black),
+            });
+        }
+
         void ExportPgn()
         {
             try
             {
-                string pgn = Pgn.Write(_s.Record, new PgnInfo
-                {
-                    White = _s.Player(Side.White).Name,
-                    Black = _s.Player(Side.Black).Name,
-                    TimeControl = _s.Clock.Control,
-                });
+                string pgn = GamePgn(DateTime.Now);
                 string dir = Path.Combine(Application.persistentDataPath, "pgn");
                 Directory.CreateDirectory(dir);
-                string path = Path.Combine(dir, $"pawnstorm_{DateTime.Now:yyyyMMdd_HHmmss}.pgn");
+                string path = Path.Combine(dir, $"chanchess_{DateTime.Now:yyyyMMdd_HHmmss}.pgn");
                 File.WriteAllText(path, pgn);
                 GUIUtility.systemCopyBuffer = pgn;
                 _dialogs.Toast(L.T("toast.pgn_saved", path), 5f);
@@ -731,7 +703,7 @@ namespace PawnStorm.Game
             try
             {
                 bool yes = await _dialogs.Confirm(L.T("dialog.draw_offer.title"),
-                    L.T("dialog.draw_offer.text", UiText.SideNom(to.Opponent()), UiText.SideNom(to)), L.T("action.accept"), L.T("action.decline"), _drawDialog.Token);
+                    L.T("dialog.draw_offer.text", _s.Player(to.Opponent()).Name, _s.Player(to).Name), L.T("action.accept"), L.T("action.decline"), _drawDialog.Token);
                 if (!_drawDialog.IsCancellationRequested && _s.PendingDrawOfferTo == to) _s.RespondDraw(yes);
             }
             finally { _drawDialog.Dispose(); _drawDialog = null; }
@@ -743,14 +715,18 @@ namespace PawnStorm.Game
             try
             {
                 bool yes = await _dialogs.Confirm(L.T("dialog.takeback_request.title"),
-                    L.T("dialog.takeback_request.text", UiText.SideNom(to.Opponent()), UiText.SideNom(to)), L.T("action.accept"), L.T("action.decline"), _takebackDialog.Token);
+                    L.T("dialog.takeback_request.text", _s.Player(to.Opponent()).Name, _s.Player(to).Name), L.T("action.accept"), L.T("action.decline"), _takebackDialog.Token);
                 if (!_takebackDialog.IsCancellationRequested && _s.PendingTakebackTo == to) _s.RespondTakeback(yes);
             }
             finally { _takebackDialog.Dispose(); _takebackDialog = null; }
         }
 
-        VisualElement DuelStatsElement() =>
-            DuelStatsView.Build(DuelStats.Compute(_s.Record.Turns), _s.Player(Side.White).Name, _s.Player(Side.Black).Name);
+        /// <summary>The local player's column on the left (White on a shared device), the opponent's on the right.</summary>
+        VisualElement DuelStatsElement()
+        {
+            Side left = SingleHuman ?? Side.White;
+            return DuelStatsView.Build(DuelStats.Compute(_s.Record.Turns), left, _s.Player(left).Name, _s.Player(left.Opponent()).Name);
+        }
 
         async void ShowDuelStats()
         {
@@ -761,13 +737,32 @@ namespace PawnStorm.Game
             catch (OperationCanceledException) { }
         }
 
-        async void ShowEndDialog()
+        /// <summary>A finished game goes to the local history (not an abort, not a game without moves).</summary>
+        void SaveToHistory()
         {
-            try { await Ui.Delay(0.4f, _life.Token); }
-            catch (OperationCanceledException) { return; }
             GameStatus st = _s.Match.Status;
-            int pick = await _dialogs.Choice(UiText.Result(st), UiText.Reason(st.Reason), DuelStatsElement(), _life.Token,
-                L.T("action.rematch"), L.T("action.analysis"), L.T("menu.export_pgn"), L.T("menu.exit_to_menu"));
+            if (st.Reason == GameEndReason.Aborted || _s.Record.Turns.Count == 0 || _app.History == null) return;
+            DateTime now = DateTime.Now;
+            _app.History.Save(GamePgn(now), now);
+        }
+
+        bool _endDialogOpen;
+
+        /// <summary>The result window: at the end of the game (after a short pause) and again on Esc while analysing.</summary>
+        async void ShowEndDialog(float delay = 0.4f)
+        {
+            if (_endDialogOpen) return;
+            _endDialogOpen = true;
+            int pick;
+            try
+            {
+                await Ui.Delay(delay, _life.Token);
+                GameStatus st = _s.Match.Status;
+                pick = await _dialogs.Choice(UiText.Result(st), null, DuelStatsElement(), _life.Token,
+                    L.T("action.rematch"), L.T("action.analysis"), L.T("menu.export_pgn"), L.T("menu.exit_to_menu"));
+            }
+            catch (OperationCanceledException) { return; }
+            finally { _endDialogOpen = false; }
             switch (pick)
             {
                 case 0:
@@ -804,6 +799,13 @@ namespace PawnStorm.Game
                 return;
             }
             if (back && (_selected >= 0 || _inspected >= 0)) { _selected = _inspected = -1; Refresh(); return; }
+            if (back)
+            {
+                if (IsReview) _app.ShowHistory();
+                else if (_s.Phase == SessionPhase.GameOver) ShowEndDialog(0f);
+                else OnMenu();
+                return;
+            }
             if (_input.PreviousMove.WasPressedThisFrame()) StepView(-1);
             else if (_input.NextMove.WasPressedThisFrame()) StepView(+1);
             else if (_input.FirstMove.WasPressedThisFrame()) SetView(-1);
@@ -822,6 +824,12 @@ namespace PawnStorm.Game
             {
                 if (_s.CanAbort) _s.Abort();
                 else _s.Resign(ActorForOffers);
+            }
+            // Leaving a running game resigns it (Refresh no longer listens): it still goes to the history, once.
+            if (!_endShown && _s.Phase == SessionPhase.GameOver)
+            {
+                _endShown = true;
+                SaveToHistory();
             }
         }
     }

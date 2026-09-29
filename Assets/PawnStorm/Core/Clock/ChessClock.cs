@@ -24,6 +24,20 @@ namespace PawnStorm.Core
             Minutes(1), Minutes(3, 2), Minutes(5), Minutes(10), Minutes(15, 10), Minutes(30), Unlimited
         };
 
+        /// <summary>Base times a custom game offers, seconds (chips in the custom-time window).</summary>
+        public static readonly int[] CustomBaseSeconds = { 60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 5400 };
+        /// <summary>Increments a custom game offers, seconds.</summary>
+        public static readonly int[] CustomIncrements = { 0, 1, 2, 3, 5, 10, 15, 30 };
+
+        /// <summary>Index of the step closest to <paramref name="value"/> (a saved value that is not offered any more).</summary>
+        public static int NearestStep(int[] steps, int value)
+        {
+            int best = 0;
+            for (int i = 1; i < steps.Length; i++)
+                if (Math.Abs(steps[i] - value) < Math.Abs(steps[best] - value)) best = i;
+            return best;
+        }
+
         public bool IsUnlimited => InitialSeconds <= 0;
 
         /// <summary>"5+0", "3+2", "∞". Fractional minutes shown as seconds would be ambiguous, so minutes use up to 2 decimals.</summary>

@@ -17,17 +17,15 @@ namespace PawnStorm.Game
         readonly VisualElement _overlay;
         readonly Transform _parent;
         readonly Dialogs _dialogs;
-        readonly System.Action<bool> _autoStartChanged;
         DuelContext _current;
 
-        public MiniGameHost(GameAssets assets, VisualElement overlay, Transform parent, Dialogs dialogs, System.Action<bool> autoStartChanged)
+        public MiniGameHost(GameAssets assets, VisualElement overlay, Transform parent, Dialogs dialogs)
         {
             _assets = assets;
             _registry = assets.miniGames;
             _overlay = overlay;
             _parent = parent;
             _dialogs = dialogs;
-            _autoStartChanged = autoStartChanged;
         }
 
         public bool DuelOpen => _current != null;
@@ -46,7 +44,7 @@ namespace PawnStorm.Game
 
             GameObject instance = Object.Instantiate(prefab, _parent);
             VisualElement layer = Ui.El("minigame-layer", _overlay);
-            var ctx = new DuelContext { Request = request, Root = layer, Assets = _assets, Cancellation = ct, AutoStartChanged = _autoStartChanged };
+            var ctx = new DuelContext { Request = request, Root = layer, Assets = _assets, Dialogs = _dialogs, Cancellation = ct };
             _current = ctx;
             try
             {

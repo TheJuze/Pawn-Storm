@@ -20,6 +20,7 @@ namespace PawnStorm.Game
         public VisualTreeAsset welcomeScreen;
         public VisualTreeAsset mainMenuScreen;
         public VisualTreeAsset settingsScreen;
+        public VisualTreeAsset historyScreen;
         public RulesConfig rules;
         public MiniGameRegistry miniGames;
 

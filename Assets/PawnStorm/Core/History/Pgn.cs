@@ -6,24 +6,38 @@ using System.Text;
 
 namespace PawnStorm.Core
 {
+    /// <summary>How a game was played (the local game history shows it; PGN tag PS_Mode).</summary>
+    public enum SessionMode { HotSeat = 0, VsAI = 1 }
+
     public sealed class PgnInfo
     {
-        public string Event = "Pawn Storm";
+        public string Event = Pgn.VariantName;
         public string Site = "-";
+        /// <summary>Local date and time; written as the Date and Time tags.</summary>
         public DateTime Date = DateTime.Now;
         public string Round = "-";
         public string White = "White";
         public string Black = "Black";
         public TimeControl? TimeControl;
+        public SessionMode? Mode;
+        /// <summary>The human's side against the AI.</summary>
+        public Side? HumanSide;
+        public int AiLevel;
+        /// <summary>Clocks when the game ended.</summary>
+        public TimeSpan? WhiteLeft, BlackLeft;
     }
 
     /// <summary>
-    /// PGN export in the Pawn Storm variant format (PLAN R5): standard tags, every rule setting as a "PS_*" tag,
-    /// each capture attempt as its own SAN token with a duel comment, and a [%fen] after every failed attack
-    /// so the game can be reconstructed. Ordinary PGN readers will not replay failed attacks correctly.
+    /// PGN in the Chanchess variant format (PLAN R5): standard tags, every rule setting as a "PS_*" tag, each capture
+    /// attempt as its own SAN token with a duel comment — readable text plus [%odds], [%dice], [%game] and, after a
+    /// failed attack, [%fen] — so <see cref="PgnReader"/> rebuilds the exact game. Ordinary PGN readers will not replay
+    /// failed attacks correctly.
     /// </summary>
     public static class Pgn
     {
+        /// <summary>The game's name in the Event (default) and Variant tags.</summary>
+        public const string VariantName = "Chanchess";
+
         public static string Write(GameRecord game, PgnInfo info = null)
         {
             info ??= new PgnInfo();
@@ -38,19 +52,29 @@ namespace PawnStorm.Core
             Tag(sb, "White", info.White);
             Tag(sb, "Black", info.Black);
             Tag(sb, "Result", result);
-            Tag(sb, "Variant", "Pawn Storm");
+            Tag(sb, "Variant", VariantName);
             string startFen = Fen.Write(game.StartPosition);
             if (startFen != Fen.StartPosition)
             {
                 Tag(sb, "SetUp", "1");
                 Tag(sb, "FEN", startFen);
             }
+            Tag(sb, "Time", info.Date.ToString("HH:mm:ss", CultureInfo.InvariantCulture));
             if (info.TimeControl.HasValue) Tag(sb, "TimeControl", info.TimeControl.Value.PgnValue);
             if (status.IsOver)
             {
                 Tag(sb, "Termination", Termination(status.Reason));
                 Tag(sb, "PS_EndReason", status.Reason.ToString());
             }
+            Tag(sb, "PlyCount", game.Turns.Count.ToString(CultureInfo.InvariantCulture));
+            int duels = 0;
+            foreach (TurnRecord turn in game.Turns) foreach (PlyRecord p in turn.Attempts) if (p.Turn.HadDuel) duels++;
+            Tag(sb, "PS_Duels", duels.ToString(CultureInfo.InvariantCulture));
+            if (info.Mode.HasValue) Tag(sb, "PS_Mode", info.Mode.Value.ToString());
+            if (info.HumanSide.HasValue) Tag(sb, "PS_HumanSide", info.HumanSide.Value.ToString());
+            if (info.Mode == SessionMode.VsAI) Tag(sb, "PS_AiLevel", info.AiLevel.ToString(CultureInfo.InvariantCulture));
+            if (info.WhiteLeft.HasValue) Tag(sb, "PS_WhiteClockMs", ((long)info.WhiteLeft.Value.TotalMilliseconds).ToString(CultureInfo.InvariantCulture));
+            if (info.BlackLeft.HasValue) Tag(sb, "PS_BlackClockMs", ((long)info.BlackLeft.Value.TotalMilliseconds).ToString(CultureInfo.InvariantCulture));
             foreach (FieldInfo f in typeof(RuleSet).GetFields(BindingFlags.Public | BindingFlags.Instance))
                 Tag(sb, "PS_" + f.Name, Convert.ToString(f.GetValue(game.Rules), CultureInfo.InvariantCulture));
 
@@ -84,14 +108,18 @@ namespace PawnStorm.Core
             return tokens;
         }
 
-        /// <summary>"duel: 43% fail, winner-takes f3 [%fen ...]" or null if there was no duel.</summary>
+        /// <summary>
+        /// "duel: 43% fail, winner-takes f3 [%odds 0.43,0.1] [%dice 3,5,4 6,6] [%game instant] [%fen ...]" or null if
+        /// there was no duel. The text is for people; the [%...] commands let <see cref="PgnReader"/> replay the duel.
+        /// </summary>
         public static string DuelComment(PlyRecord ply)
         {
             TurnResult t = ply.Turn;
             if (!t.HadDuel) return null;
             int pct = (int)Math.Round(ply.Chance * 100f);
-            if (t.Verdict == DuelVerdict.Success) return $"duel: {pct}% success";
-            if (t.Verdict == DuelVerdict.Draw) return $"duel: {pct}% tie, both-die";
+            string data = DuelData(ply);
+            if (t.Verdict == DuelVerdict.Success) return $"duel: {pct}% success{data}";
+            if (t.Verdict == DuelVerdict.Draw) return $"duel: {pct}% tie, both-die{data}";
 
             string outcome = t.Failure.Result switch
             {
@@ -105,8 +133,24 @@ namespace PawnStorm.Core
                 _ => "fail"
             };
             string retry = t.TurnPassed ? "" : ", retry";
-            return $"duel: {pct}% fail, {outcome}{retry} [%fen {ply.FenAfter}]";
+            return $"duel: {pct}% fail, {outcome}{retry}{data} [%fen {ply.FenAfter}]";
         }
+
+        /// <summary>" [%odds a,d] [%dice r1,r2,r3 s1,s2] [%game id]": exact odds, the dice as they fell, the mini-game.</summary>
+        static string DuelData(PlyRecord ply)
+        {
+            var sb = new StringBuilder();
+            sb.Append(" [%odds ").Append(Num(ply.Chance)).Append(',').Append(Num(ply.DrawChance)).Append(']');
+            DuelTrace tr = ply.Trace;
+            if (tr?.Rolls != null && tr.Sides != null)
+                sb.Append(" [%dice ").Append(string.Join(",", tr.Rolls)).Append(' ').Append(string.Join(",", tr.Sides)).Append(']');
+            if (!string.IsNullOrEmpty(tr?.ResolverId)) sb.Append(" [%game ").Append(tr.ResolverId).Append(']');
+            if (tr != null && tr.Replayed) sb.Append(" [%replayed 1]");
+            return sb.ToString();
+        }
+
+        /// <summary>Round-trip formatting: the reader gets back exactly the float that was written.</summary>
+        static string Num(float v) => v.ToString("R", CultureInfo.InvariantCulture);
 
         /// <summary>An aborted game has no score, so it exports as "*".</summary>
         public static string ResultToken(GameStatus s) => s.Reason == GameEndReason.Aborted ? "*" : s.Result switch

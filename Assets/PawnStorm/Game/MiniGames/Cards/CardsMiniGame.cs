@@ -21,8 +21,7 @@ namespace PawnStorm.Game
             var ct = ctx.Cancellation;
             int swords = CardsResolver.Swords(ctx.Breakdown.Chance);
             string attacker = UiText.SideNom(ctx.Attacker);
-            DuelUi.Frame f = DuelUi.Build(ctx, L.T(SharedResolver.NameKey),
-                L.T("cards.rules", swords, Sword, CardsResolver.DeckSize - swords, Shield, attacker));
+            DuelUi.Frame f = DuelUi.Build(ctx, L.T("cards.rules", swords, Sword, CardsResolver.DeckSize - swords, Shield, attacker));
 
             bool[] deck = CardsResolver.Shuffle(swords, ctx.Random);
             VisualElement grid = Ui.El("cards-grid", f.Body);

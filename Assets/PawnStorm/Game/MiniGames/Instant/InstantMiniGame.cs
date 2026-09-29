@@ -15,50 +15,37 @@ namespace PawnStorm.Game
         static readonly InstantResolver SharedResolver = new InstantResolver();
         public IDuelResolver Resolver => SharedResolver;
 
-        static string Percent(double value) => (value * 100d).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + "%";
-
         public async Task<DuelOutcome> Play(DuelContext ctx)
         {
             var ct = ctx.Cancellation;
-            DuelUi.Frame f = DuelUi.Build(ctx, L.T(SharedResolver.NameKey), null, showOdds: false);
+            DuelUi.Frame f = DuelUi.Build(ctx, null, matchupAbove: false);
 
             var (attackSides, defenseSides) = InstantResolver.Dice(ctx.Breakdown);
-            bool attackBoosted = attackSides > InstantResolver.DiceSides(ctx.Breakdown.Attack);
-            bool defenseBoosted = defenseSides > InstantResolver.DiceSides(ctx.Breakdown.Defense);
             ctx.Request.Trace.Sides = new[] { attackSides, defenseSides };
             bool tieKills = InstantResolver.TieKillsBoth(ctx.Breakdown);
-            DuelOdds odds = ctx.Odds;
 
-            VisualElement legend = Ui.El("dice-legend", f.Body);
-            Ui.Lbl(L.T("instant.attack_chip", attackSides, Percent(odds.Success)), "dice-chip attack", legend);
-            if (tieKills) Ui.Lbl(L.T("instant.tie_chip", Percent(odds.Draw)), "dice-chip tie", legend);
-            else Ui.Lbl(L.T("instant.tie_reroll_chip"), "dice-chip tie", legend);
-            Ui.Lbl(L.T("instant.defense_chip", defenseSides, Percent(odds.Fail)), "dice-chip defense", legend);
-            if (attackBoosted || defenseBoosted)
-                Ui.Lbl(L.T("instant.die_boosted", L.T(attackBoosted ? "instant.die_attack" : "instant.die_defense"), Mathf.RoundToInt(ctx.Breakdown.MinChance * 100f)), "dice-note", f.Body);
-
+            // Attacker, its dice, ⚔, the defender's die, defender.
             VisualElement dice = Ui.El("dice-row", f.Body);
+            Ui.PieceIcon(ctx.Assets, ctx.Breakdown.AttackerType, ctx.Attacker, "bd-matchup-piece", dice);
             VisualElement attackPair = Ui.El("dice-pair", dice);
             var leftDie = new DieView(attackSides, DieView.Tone.Attack);
             var leftDie2 = new DieView(attackSides, DieView.Tone.Attack);
             attackPair.Add(leftDie);
             attackPair.Add(leftDie2);
-            Label vs = Ui.Lbl("vs", "dice-eq", dice);
+            Label vs = Ui.Lbl(BreakdownView.AttackIcon, "dice-eq", dice);
             var rightDie = new DieView(defenseSides, DieView.Tone.Defense);
             dice.Add(rightDie);
+            Ui.PieceIcon(ctx.Assets, ctx.Breakdown.DefenderType, ctx.Defender, "bd-matchup-piece", dice);
 
             Button roll = Ui.Btn(L.T("instant.roll"), null, "btn primary duel-roll", f.Panel);
 
             if (ctx.AttackerIsHuman)
             {
-                f.Status.text = L.T("instant.roll_prompt", UiText.SideNom(ctx.Attacker));
                 ctx.Request.SetActor(ctx.Attacker);
-                bool committed = await DuelUi.StartOrWithdraw(ctx, f, roll);
-                if (!committed) return DuelOutcome.Withdrawn;
+                if (!await DuelUi.StartOrWithdraw(ctx, f, roll)) return DuelOutcome.Withdrawn;
             }
             else
             {
-                f.Status.text = L.T("instant.rolling", UiText.SideNom(ctx.Attacker));
                 DuelUi.Committed(f);
                 await Ui.Delay(0.4f * ctx.Speed, ct);
             }
@@ -88,7 +75,7 @@ namespace PawnStorm.Game
                     leftDie.SetTone(DieView.Tone.Attack);
                     leftDie2.SetTone(DieView.Tone.Attack);
                     rightDie.SetTone(DieView.Tone.Defense);
-                    vs.text = "vs";
+                    vs.text = BreakdownView.AttackIcon;
                     continue;
                 }
 
@@ -96,7 +83,9 @@ namespace PawnStorm.Game
                 best.SetTone(v == DuelVerdict.Success ? DieView.Tone.Winner : v == DuelVerdict.Draw ? DieView.Tone.Tie : DieView.Tone.Loser);
                 rightDie.SetTone(v == DuelVerdict.Fail ? DieView.Tone.Winner : v == DuelVerdict.Draw ? DieView.Tone.Tie : DieView.Tone.Loser);
                 await Ui.Delay(0.5f * ctx.Speed, ct);
-                return await DuelUi.Finish(ctx, f, v, L.T("instant.rolled", first, second, attackRoll, defenseRoll));
+                // The dice show the roll: the text goes only into the record, not the window.
+                ctx.Request.Trace.Detail = L.T("instant.rolled", first, second, attackRoll, defenseRoll);
+                return await DuelUi.Finish(ctx, f, v);
             }
         }
 

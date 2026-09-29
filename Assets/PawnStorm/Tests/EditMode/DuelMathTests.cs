@@ -93,7 +93,7 @@ namespace PawnStorm.Core.Tests
         [Test]
         public void Board_FlatSupportAndPressure()
         {
-            var b = Duel(SupportFen, "e3d5");
+            var b = Duel(SupportFen, "e3d5", new RuleSet { SupportMode = SupportMode.Flat, DefenderUnderdogK = 0f });
             Assert.AreEqual(2, b.SupportCount);
             Assert.AreEqual(1, b.PressureCount, "e4 pawn presses; the capturing knight itself does not count");
             Assert.AreEqual(2f, b.Support, Eps);
@@ -103,13 +103,25 @@ namespace PawnStorm.Core.Tests
         }
 
         [Test]
-        public void Board_ProportionalSupport()
+        public void Board_ProportionalSupport_HalfBasePowerRoundedDown()
         {
-            var r = new RuleSet { SupportMode = SupportMode.Proportional, DefenderUnderdogK = 0f };
-            var b = Duel(SupportFen, "e3d5", r);
-            Assert.AreEqual(0.5f, b.Support, Eps);
-            Assert.AreEqual(0.25f, b.Pressure, Eps);
-            Assert.AreEqual(4f / 6.25f, b.Chance, Eps);
+            // Default rules: two pawn supporters 0.5 + 0.5 = 1; one pawn pressing 0.5 rounds down to 0.
+            var b = Duel(SupportFen, "e3d5");
+            Assert.AreEqual(1f, b.Support, Eps);
+            Assert.AreEqual(0f, b.Pressure, Eps);
+            Assert.AreEqual(2f, b.Defense, Eps);
+            CollectionAssert.AreEqual(new[] { (PieceType.Pawn, 0.5f), (PieceType.Pawn, 0.5f) }, b.Supporters, "each helper's share, before rounding");
+            CollectionAssert.AreEqual(new[] { (PieceType.Pawn, 0.5f) }, b.Pressers);
+            Assert.AreEqual(4f / 7f, b.Chance, Eps);
+        }
+
+        [Test]
+        public void Board_ProportionalSupport_UsesBasePowerOfWoundedHelper()
+        {
+            // d5 defended by a wounded knight on b6 (base 3): 1.5 rounds down to 1, the wound does not count.
+            var b = Duel("4k3/8/1n6/3p4/8/4N3/8/4K3 w - - 0 1 b6:1", "e3d5");
+            Assert.AreEqual(1, b.SupportCount);
+            Assert.AreEqual(1f, b.Support, Eps);
         }
 
         [Test]
@@ -199,7 +211,7 @@ namespace PawnStorm.Core.Tests
         {
             var b = Duel(SupportFen, "e3d5", new RuleSet());
             Assert.AreEqual(1f, b.DefenderUnderdog, Eps);
-            Assert.AreEqual(3f, b.Defense, Eps, "pawn 1 + resilience 1 + support 2 − pressure 1");
+            Assert.AreEqual(3f, b.Defense, Eps, "pawn 1 + resilience 1 + support 1 − pressure 0");
         }
 
         [Test]

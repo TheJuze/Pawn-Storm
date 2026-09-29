@@ -33,18 +33,29 @@ namespace PawnStorm.Core.Tests
             Assert.AreEqual(legal, Has(m, "f3d4"));
         }
 
+        static RuleSet WarnMate => new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.WarnMate };
+
         [Test]
-        public void WarnMateDefault_EverythingLegal_WarningOnlyForMate()
+        public void Default_ForbidsCaptureWhoseFailureChecks()
+        {
+            // A lost duel must never leave the attacker's king attacked on the opponent's move.
+            Assert.AreEqual(RiskyCapturePolicy.ForbidCheck, new RuleSet().RiskyCapturePolicy);
+            Assert.IsFalse(Has(NewMatch(RelocationChecks, new RuleSet()), "f3d4"));
+            Assert.IsFalse(Has(NewMatch(PinnedAttacker, new RuleSet()), "e2e8"));
+        }
+
+        [Test]
+        public void WarnMate_EverythingLegal_WarningOnlyForMate()
         {
             // Failed Nxd4 puts the queen on f3 with check, but Kg1 escapes: legal, no warning.
-            var check = NewMatch(RelocationChecks, new RuleSet());
+            var check = NewMatch(RelocationChecks, WarnMate);
             Assert.IsTrue(Has(check, "f3d4"));
             Assert.IsNull(check.MateWarning(M(check, "f3d4")));
             // Pinned rook: failed Rxe8 puts the black rook on e2 with check; the king escapes: legal, no warning.
-            var pinned = NewMatch(PinnedAttacker, new RuleSet());
+            var pinned = NewMatch(PinnedAttacker, WarnMate);
             Assert.IsNull(pinned.MateWarning(M(pinned, "e2e8")));
             // Failed Rxf8 relocates the rook to f1: back-rank mate — still legal, but the player is warned.
-            var mate = NewMatch("k4r2/8/8/8/8/8/6PP/5R1K w - - 0 1", new RuleSet());
+            var mate = NewMatch("k4r2/8/8/8/8/8/6PP/5R1K w - - 0 1", WarnMate);
             Assert.IsTrue(Has(mate, "f1f8"));
             StringAssert.Contains("mate", MsgTestUtil.Flat(mate.MateWarning(M(mate, "f1f8"))));
             // No warnings under Allow.
@@ -57,15 +68,15 @@ namespace PawnStorm.Core.Tests
         {
             // In check from Nf2; Rxf2 removes the checker. If it fails (attacker dies) the knight still checks and
             // rook g8 + bishop f4 cover every flight square: mate. Codex's scenario for the old Forbid rule.
-            var r = new RuleSet { CheckEscapeRule = CheckEscapeRule.MustMoveAgain, FailedAttackOutcome = FailedAttackOutcome.AttackerDies };
+            var r = new RuleSet { CheckEscapeRule = CheckEscapeRule.MustMoveAgain, FailedAttackOutcome = FailedAttackOutcome.AttackerDies, RiskyCapturePolicy = RiskyCapturePolicy.WarnMate };
             var m = NewMatch("k5r1/8/8/8/5b2/8/5n2/5R1K w - - 0 1", r);
             Assert.IsNotNull(m.MateWarning(M(m, "f1f2")));
         }
 
         [Test]
-        public void ForbidDefault_AfterCheckingFailure_OpponentMovesThenAttackerEscapes()
+        public void WarnMate_AfterCheckingFailure_OpponentMovesThenAttackerEscapes()
         {
-            var m = NewMatch(RelocationChecks, new RuleSet());
+            var m = NewMatch(RelocationChecks, WarnMate);
             m.Play(M(m, "f3d4"), DuelVerdict.Fail);
             Assert.AreEqual(Side.Black, m.Position.SideToMove);
             Assert.IsFalse(m.LegalMoves.Any(x => x.To == Squares.H1), "the king is never captured");
@@ -76,10 +87,10 @@ namespace PawnStorm.Core.Tests
         }
 
         [Test]
-        public void ForbidDefault_WorstCasePromotionMate()
+        public void WarnMate_WorstCasePromotionMate()
         {
-            // Failed Rxa2: the pawn promotes on a1. Kb3 could escape a check, so by default this is allowed.
-            Assert.IsTrue(Has(NewMatch("7k/8/8/8/8/1K6/p7/R7 w - - 0 1", new RuleSet()), "a1a2"));
+            // Failed Rxa2: the pawn promotes on a1. Kb3 could escape a check, so under WarnMate this is allowed.
+            Assert.IsTrue(Has(NewMatch("7k/8/8/8/8/1K6/p7/R7 w - - 0 1", WarnMate), "a1a2"));
         }
 
         [Test]
@@ -260,7 +271,7 @@ namespace PawnStorm.Core.Tests
         public void MateWarning_MustMoveAgain_FailedOnlyEscapeIsExcluded()
         {
             // Rxf2 is the only way out of the knight's check; a bounce excludes it and leaves white mated.
-            var r = new RuleSet { CheckEscapeRule = CheckEscapeRule.MustMoveAgain, FailedAttackOutcome = FailedAttackOutcome.Bounce, MiniGameId = WheelResolver.IdValue };
+            var r = new RuleSet { CheckEscapeRule = CheckEscapeRule.MustMoveAgain, FailedAttackOutcome = FailedAttackOutcome.Bounce, MiniGameId = WheelResolver.IdValue, RiskyCapturePolicy = RiskyCapturePolicy.WarnMate };
             var m = new Match(r, Fen.Parse("k5r1/8/8/8/5b2/8/5n2/5R1K w - - 0 1"));
             Move rxf2 = m.LegalMoves.Single(x => x.ToUci() == "f1f2");
             Assert.IsNotNull(m.MateWarning(rxf2));

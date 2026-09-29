@@ -1,3 +1,4 @@
+using System.Threading;
 using PawnStorm.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -11,9 +12,17 @@ namespace PawnStorm.Game
     public sealed class MainMenuScreen : IScreen
     {
         readonly AppRoot _app;
+        readonly Dialogs _dialogs;
+        readonly CancellationTokenSource _life = new CancellationTokenSource();
+        readonly GameInput _input = GameInput.Create();
+        readonly ToggleButtonGroup _timeChips;
         readonly VisualElement _custom;
-        readonly IntegerField _customMinutes, _customIncrement;
+        // Chip groups over TimeControl.CustomBaseSeconds / CustomIncrements, and the chosen indices.
+        readonly ToggleButtonGroup _customBase, _customIncrement;
+        int _baseIndex, _incrementIndex;
         int _selected = 3; // 10+0
+        /// <summary>The time control kept when the custom-time window is cancelled.</summary>
+        int _confirmed;
         const int Custom = -1;
 
         public VisualElement Root { get; }
@@ -22,23 +31,29 @@ namespace PawnStorm.Game
         {
             _app = app;
             Root = Ui.Layout(app.Assets.mainMenuScreen);
+            // Inside ".app" so the dialogs get the theme variables.
+            VisualElement overlay = Ui.El("overlay", Root.Q(className: "app"));
+            overlay.pickingMode = PickingMode.Ignore;
+            _dialogs = new Dialogs(overlay, app.Assets);
 
-            // Time chips: the presets, then "Custom" as the last chip.
-            var timeChips = Ui.Get<ToggleButtonGroup>(Root, "time-chips");
+            // Time chips: the presets, then "Custom" as the last chip; Custom opens a window with its fields.
+            _timeChips = Ui.Get<ToggleButtonGroup>(Root, "time-chips");
             foreach (TimeControl tc in TimeControl.Presets)
-                Ui.Btn(tc.IsUnlimited ? L.T("menu.no_clock") : tc.Name, null, "chip", timeChips);
-            Ui.Btn(L.T("menu.custom_time"), null, "chip", timeChips);
-            timeChips.RegisterValueChangedCallback(e =>
+                Ui.Btn(tc.IsUnlimited ? L.T("menu.no_clock") : tc.Name, null, "chip", _timeChips);
+            Ui.Btn(L.T("menu.custom_time"), EditCustomTime, "chip", _timeChips);
+            _timeChips.RegisterValueChangedCallback(e =>
             {
                 int chip = Ui.SelectedChip(e.newValue);
-                if (chip >= 0) SelectTime(chip < TimeControl.Presets.Length ? chip : Custom);
+                if (chip >= 0 && chip < TimeControl.Presets.Length) _selected = _confirmed = chip;
             });
 
+            // The fields live in the window, not in the card, so the card never changes height.
             _custom = Ui.Get<VisualElement>(Root, "custom-tc");
-            _customMinutes = Ui.Get<IntegerField>(Root, "custom-minutes");
-            _customIncrement = Ui.Get<IntegerField>(Root, "custom-increment");
-            _customMinutes.value = app.Settings.customMinutes;
-            _customIncrement.value = app.Settings.customIncrement;
+            _custom.RemoveFromHierarchy();
+            _customBase = Ui.Get<ToggleButtonGroup>(_custom, "custom-minutes");
+            _customIncrement = Ui.Get<ToggleButtonGroup>(_custom, "custom-increment");
+            _baseIndex = StepChips(_customBase, TimeControl.CustomBaseSeconds, s => (s / 60).ToString(), app.Settings.customSeconds, i => _baseIndex = i);
+            _incrementIndex = StepChips(_customIncrement, TimeControl.CustomIncrements, s => s.ToString(), app.Settings.customIncrement, i => _incrementIndex = i);
 
             // Colour chips in the layout: white, black, random (= UserSettings.aiColor 0, 1, 2).
             var colorChips = Ui.Get<ToggleButtonGroup>(Root, "color-chips");
@@ -61,6 +76,7 @@ namespace PawnStorm.Game
 
             Ui.OnClick(Root, "play-ai", StartVsAi);
             Ui.OnClick(Root, "play-hotseat", StartHotSeat);
+            Ui.OnClick(Root, "history", _app.ShowHistory);
             Ui.OnClick(Root, "how-to-play", _app.ShowWelcome);
             Ui.OnClick(Root, "settings", _app.ShowSettings);
             Button quit = Ui.OnClick(Root, "quit", Quit);
@@ -69,20 +85,52 @@ namespace PawnStorm.Game
 
             int saved = app.Settings.timeControlIndex;
             SelectTime(saved >= 0 && saved < TimeControl.Presets.Length ? saved : Custom);
-            Ui.SelectChip(timeChips, _selected == Custom ? TimeControl.Presets.Length : _selected);
         }
 
         void SelectTime(int index)
         {
-            _selected = index;
-            _custom.style.display = index == Custom ? DisplayStyle.Flex : DisplayStyle.None;
+            _selected = _confirmed = index;
+            Ui.SelectChip(_timeChips, index == Custom ? TimeControl.Presets.Length : index);
         }
+
+        /// <summary>One chip per step, the saved value (or the nearest step) selected; returns the selected index.</summary>
+        static int StepChips(ToggleButtonGroup group, int[] steps, System.Func<int, string> text, int saved, System.Action<int> picked)
+        {
+            foreach (int s in steps) Ui.Btn(text(s), null, "chip", group);
+            int index = TimeControl.NearestStep(steps, saved);
+            Ui.SelectChip(group, index);
+            group.RegisterValueChangedCallback(e =>
+            {
+                int chip = Ui.SelectedChip(e.newValue);
+                if (chip >= 0) picked(chip);
+            });
+            return index;
+        }
+
+        int CustomSeconds => TimeControl.CustomBaseSeconds[_baseIndex];
+        int CustomIncrement => TimeControl.CustomIncrements[_incrementIndex];
+
+        /// <summary>Custom chip clicked: minutes and increment in a window; Cancel (or Esc) goes back to the previous choice.</summary>
+        async void EditCustomTime()
+        {
+            int baseIndex = _baseIndex, incrementIndex = _incrementIndex;
+            int pick = await _dialogs.Choice(L.T("menu.custom_time.title"), null, _custom, _life.Token, L.T("action.done"), L.T("action.cancel"));
+            if (_life.IsCancellationRequested) return;
+            if (pick == 0)
+            {
+                SelectTime(Custom);
+                return;
+            }
+            _baseIndex = baseIndex;
+            _incrementIndex = incrementIndex;
+            Ui.SelectChip(_customBase, baseIndex);
+            Ui.SelectChip(_customIncrement, incrementIndex);
+            SelectTime(_confirmed);
+        }
+
         TimeControl SelectedTimeControl()
         {
-            if (_selected != Custom) return TimeControl.Presets[_selected];
-            int minutes = Mathf.Clamp(_customMinutes.value, 1, 180);
-            int inc = Mathf.Clamp(_customIncrement.value, 0, 180);
-            return TimeControl.Minutes(minutes, inc);
+            return _selected != Custom ? TimeControl.Presets[_selected] : new TimeControl(CustomSeconds, CustomIncrement);
         }
 
         void StartHotSeat()
@@ -123,12 +171,21 @@ namespace PawnStorm.Game
         void RememberTimeControl()
         {
             _app.Settings.timeControlIndex = _selected;
-            _app.Settings.customMinutes = _customMinutes.value;
-            _app.Settings.customIncrement = _customIncrement.value;
+            _app.Settings.customSeconds = CustomSeconds;
+            _app.Settings.customIncrement = CustomIncrement;
             _app.SaveSettings();
         }
 
-        public void Tick() { }
-        public void Dispose() { }
+        /// <summary>Esc closes the custom-time window (as Cancel).</summary>
+        public void Tick()
+        {
+            if (_input != null && _input.Back.WasPressedThisFrame()) _dialogs.CloseTop();
+        }
+
+        public void Dispose()
+        {
+            _life.Cancel();
+            _life.Dispose();
+        }
     }
 }

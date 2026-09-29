@@ -161,22 +161,6 @@ namespace PawnStorm.Game
             _ => ""
         };
 
-        public static string Reason(GameEndReason r) => r switch
-        {
-            GameEndReason.Checkmate => L.T("reason.checkmate"),
-            GameEndReason.Stalemate => L.T("reason.stalemate"),
-            GameEndReason.ThreefoldRepetition => L.T("reason.threefold"),
-            GameEndReason.FiftyMoveRule => L.T("reason.fifty_move"),
-            GameEndReason.InsufficientMaterial => L.T("reason.insufficient_material"),
-            GameEndReason.Timeout => L.T("reason.timeout"),
-            GameEndReason.TimeoutVsLoneKing => L.T("reason.timeout_lone_king"),
-            GameEndReason.Resignation => L.T("reason.resignation"),
-            GameEndReason.DrawAgreement => L.T("reason.draw_agreement"),
-            GameEndReason.Aborted => L.T("reason.aborted"),
-            _ => ""
-        };
-
-        public static string ResultLine(GameStatus s) => $"{Result(s)} · {Reason(s.Reason)}";
 
         public static string FailText(FailureReport f) => f.Result switch
         {

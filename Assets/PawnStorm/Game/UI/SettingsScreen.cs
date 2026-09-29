@@ -22,6 +22,7 @@ namespace PawnStorm.Game
         ToggleButtonGroup _presetChips;
         RuleSet _rules;
         bool _devMode;
+        string _nickname, _nickname2;
 
         public VisualElement Root { get; }
 
@@ -30,6 +31,8 @@ namespace PawnStorm.Game
             _app = app;
             _rules = app.Settings.rules.Clone();
             _devMode = app.Settings.devMode;
+            _nickname = app.Settings.nickname;
+            _nickname2 = app.Settings.nickname2;
             Root = new VisualElement();
             Root.style.flexGrow = 1;
             Rebuild();
@@ -63,16 +66,17 @@ namespace PawnStorm.Game
                 string presetId = RulePresets.Names[chip];
                 ApplyPreset(RulePresets.ByName(presetId), L.T(RulePresets.NameKey(presetId)));
             });
-            Button reset = Ui.OnClick(layout, "reset-default", () =>
+            Ui.OnClick(layout, "reset-default", () =>
             {
                 // Unlike a preset, a reset restores the player options (mini-game, animations…) too.
                 _rules = _app.CreateDefaultRules();
                 Rebuild();
                 _note.text = L.T("settings.preset_applied", L.T("settings.reset_default"));
             });
-            if (reset != null) reset.style.display = _devMode ? DisplayStyle.Flex : DisplayStyle.None;
             _presetInfo = Ui.Get<Label>(layout, "preset-info");
 
+            NameField(layout, "nickname", _nickname, "player.default", v => _nickname = v);
+            NameField(layout, "nickname2", _nickname2, "player.default2", v => _nickname2 = v);
             SecondsSlider(layout, "duel-animation", () => _rules.DuelAnimationSeconds, v => _rules.DuelAnimationSeconds = v);
             Toggle autoStart = Ui.Get<Toggle>(layout, "duel-auto-start");
             autoStart.SetValueWithoutNotify(_rules.DuelAutoStart);
@@ -89,6 +93,15 @@ namespace PawnStorm.Game
             Ui.OnClick(layout, "cancel", _app.ShowMainMenu);
 
             BuildForm();
+        }
+
+        /// <summary>A nickname field; empty shows the default name (<paramref name="defaultKey"/>) as a placeholder.</summary>
+        static void NameField(VisualElement layout, string name, string value, string defaultKey, Action<string> set)
+        {
+            TextField field = Ui.Get<TextField>(layout, name);
+            field.SetValueWithoutNotify(value ?? "");
+            field.textEdition.placeholder = L.T(defaultKey);
+            field.RegisterValueChangedCallback(e => set(e.newValue));
         }
 
         /// <summary>A 0…2 s slider with its input field; values snap to 0.05 s.</summary>
@@ -122,6 +135,8 @@ namespace PawnStorm.Game
         {
             _app.Settings.rules = _rules.Clone().Sanitize();
             _app.Settings.devMode = _devMode;
+            _app.Settings.nickname = (_nickname ?? "").Trim();
+            _app.Settings.nickname2 = (_nickname2 ?? "").Trim();
             _app.SaveSettings();
             _app.ShowMainMenu();
         }

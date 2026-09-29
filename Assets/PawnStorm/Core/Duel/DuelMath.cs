@@ -45,8 +45,8 @@ namespace PawnStorm.Core
             pressers.Remove(m.From);
             if (!r.IgnorePinsForSupport) pressers.RemoveAll(sq => IsPinnedAgainst(pos, sq, victimSq));
 
-            float support = Amount(pos, supporters, r, r.DefenderSupportPerPiece, r.DefenderSupportCap);
-            float pressure = Amount(pos, pressers, r, r.PressurePerPiece, r.PressureCap);
+            float support = Amount(pos, supporters, r, r.DefenderSupportPerPiece, r.DefenderSupportCap, b.Supporters);
+            float pressure = Amount(pos, pressers, r, r.PressurePerPiece, r.PressureCap, b.Pressers);
 
             b.AttackerBase = a;
             b.DefenderBase = d;
@@ -84,11 +84,18 @@ namespace PawnStorm.Core
 
         public static float Clamp(float p, float minChance) => Math.Min(Math.Max(p, minChance), 1f - minChance);
 
-        static float Amount(Position pos, List<int> pieces, RuleSet r, float perPiece, float cap)
+        /// <summary>Capped total of the helpers on <paramref name="pieces"/>; each helper's share goes to <paramref name="shares"/>.</summary>
+        static float Amount(Position pos, List<int> pieces, RuleSet r, float perPiece, float cap, List<(PieceType, float)> shares)
         {
             float sum = 0f;
-            if (r.SupportMode == SupportMode.Flat) sum = pieces.Count * perPiece;
-            else foreach (int sq in pieces) sum += r.SupportFactor * r.Power(pos[sq]);
+            foreach (int sq in pieces)
+            {
+                // Base power: a helper's wounds do not weaken its support.
+                float share = r.SupportMode == SupportMode.Flat ? perPiece : r.SupportFactor * r.BasePower(pos[sq].Type);
+                shares.Add((pos[sq].Type, share));
+                sum += share;
+            }
+            if (r.SupportMode == SupportMode.Proportional) sum = (float)Math.Floor(sum + 1e-4f); // the total is rounded down
             return Math.Min(cap, sum);
         }
 

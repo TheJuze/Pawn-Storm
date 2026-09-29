@@ -99,7 +99,7 @@ namespace PawnStorm.Core.Tests
             Play(g, "e8d7");
             string pgn = Pgn.Write(g, new PgnInfo { White = "Alice", Black = "Bob", TimeControl = TimeControl.Minutes(5, 2) });
 
-            StringAssert.Contains("[Variant \"Pawn Storm\"]", pgn);
+            StringAssert.Contains("[Variant \"Chanchess\"]", pgn);
             StringAssert.Contains("[White \"Alice\"]", pgn);
             StringAssert.Contains("[TimeControl \"300+2\"]", pgn);
             StringAssert.Contains("[SetUp \"1\"]", pgn);
@@ -107,7 +107,7 @@ namespace PawnStorm.Core.Tests
             StringAssert.Contains("[PS_FailedAttackOutcome \"WinnerTakesSquare\"]", pgn);
             StringAssert.Contains("[PS_UnderdogK \"0.5\"]", pgn);
             StringAssert.Contains("[Result \"*\"]", pgn);
-            StringAssert.Contains("1. Nxd5 {duel: 43% fail, winner-takes e3 [%fen 4k3/8/8/8/8/4p3/8/4K3 b - - 0 1]} 1... Kd7 *", pgn.Replace("\n", " "));
+            StringAssert.Contains("1. Nxd5 {duel: 43% fail, winner-takes e3 [%odds 0.43,0] [%fen 4k3/8/8/8/8/4p3/8/4K3 b - - 0 1]} 1... Kd7 *", pgn.Replace("\n", " "));
         }
 
         [Test]

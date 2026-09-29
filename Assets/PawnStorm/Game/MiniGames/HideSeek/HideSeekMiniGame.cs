@@ -20,8 +20,7 @@ namespace PawnStorm.Game
             var ct = ctx.Cancellation;
             var (n, k) = HideSeekResolver.Layout(ctx.Breakdown.Chance);
             string defender = UiText.SideNom(ctx.Defender), attacker = UiText.SideNom(ctx.Attacker);
-            DuelUi.Frame f = DuelUi.Build(ctx, L.T(SharedResolver.NameKey),
-                L.T("hideseek.rules", defender, k, n, attacker));
+            DuelUi.Frame f = DuelUi.Build(ctx, L.T("hideseek.rules", defender, k, n, attacker));
 
             VisualElement grid = Ui.El("hs-grid", f.Body);
             var cells = new VisualElement[n];

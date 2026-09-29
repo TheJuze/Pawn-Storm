@@ -7,9 +7,9 @@ namespace PawnStorm.Core
     public enum FailedAttackOutcome { WinnerTakesSquare, Bounce, AttackerDies, Wounded }
 
     /// <summary>
-    /// What a capture may risk if its duel fails. WarnMate (default): anything, but the UI asks for confirmation when
-    /// a failure could checkmate the attacker. Allow: anything, no warning. ForbidCheck: a failure must not even check
-    /// the attacker (the original strict rule).
+    /// What a capture may risk if its duel fails. ForbidCheck (default): a failure must not even check the attacker, so a
+    /// lost duel never leaves a king attacked on the opponent's move. WarnMate: anything, but the UI asks for
+    /// confirmation when a failure could checkmate the attacker. Allow: anything, no warning.
     /// </summary>
     public enum RiskyCapturePolicy { WarnMate = 0, Allow = 1, ForbidCheck = 2 }
 
@@ -23,7 +23,7 @@ namespace PawnStorm.Core
 
     /// <summary>
     /// Every tunable rule of Pawn Storm. Plain serializable fields so both Unity's JsonUtility
-    /// (user settings, RulesConfig asset) and the tests can use it. Defaults = the "Pawn Storm" preset.
+    /// (user settings, RulesConfig asset) and the tests can use it. Defaults = the standard "Chanchess" preset.
     /// </summary>
     [Serializable]
     public sealed class RuleSet
@@ -43,13 +43,14 @@ namespace PawnStorm.Core
         public float DefenderSupportCap = 3f;
         public float PressurePerPiece = 1f;
         public float PressureCap = 3f;
-        public SupportMode SupportMode = SupportMode.Flat;
-        public float SupportFactor = 0.25f;
+        /// <summary>Proportional (default): every extra defender or attacker adds SupportFactor × its base power, the sum rounded down.</summary>
+        public SupportMode SupportMode = SupportMode.Proportional;
+        public float SupportFactor = 0.5f;
         public bool IgnorePinsForSupport = true;
         public float MinChance = 0.05f;
 
         public FailedAttackOutcome FailedAttackOutcome = FailedAttackOutcome.WinnerTakesSquare;
-        public RiskyCapturePolicy RiskyCapturePolicy = RiskyCapturePolicy.WarnMate;
+        public RiskyCapturePolicy RiskyCapturePolicy = RiskyCapturePolicy.ForbidCheck;
         public CheckEscapeRule CheckEscapeRule = CheckEscapeRule.AutoSuccess;
 
         public MiniGameMode MiniGameMode = MiniGameMode.Specific;
@@ -103,9 +104,9 @@ namespace PawnStorm.Core
             DuelAutoStartPause = Clamp(DuelAutoStartPause, 0f, 2f);
             if (string.IsNullOrEmpty(MiniGameId)) MiniGameId = InstantResolver.IdValue;
             if (TakebackLimitVsAI < -1) TakebackLimitVsAI = -1;
-            SupportMode = Defined(SupportMode, SupportMode.Flat);
+            SupportMode = Defined(SupportMode, SupportMode.Proportional);
             FailedAttackOutcome = Defined(FailedAttackOutcome, FailedAttackOutcome.WinnerTakesSquare);
-            RiskyCapturePolicy = Defined(RiskyCapturePolicy, RiskyCapturePolicy.WarnMate);
+            RiskyCapturePolicy = Defined(RiskyCapturePolicy, RiskyCapturePolicy.ForbidCheck);
             CheckEscapeRule = Defined(CheckEscapeRule, CheckEscapeRule.AutoSuccess);
             MiniGameMode = Defined(MiniGameMode, MiniGameMode.Specific);
             ClockDuringDuel = Defined(ClockDuringDuel, ClockDuringDuel.Paused);
