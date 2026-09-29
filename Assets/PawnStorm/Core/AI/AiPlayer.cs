@@ -19,6 +19,8 @@ namespace PawnStorm.Core
         readonly RuleSet _rules;
         readonly IRandom _random;
         readonly Func<DuelBreakdown, DuelOdds> _odds;
+        readonly OpeningBook _book;
+        readonly float _variety;
         readonly object _randomLock = new object();
 
         public int Depth { get; }
@@ -27,8 +29,14 @@ namespace PawnStorm.Core
 
         /// <param name="odds">Odds the mini-games actually play with (dice ties, Cards rounding…);
         /// the plain DuelMath chance with no ties if null.</param>
-        public AiPlayer(RuleSet rules, int depth, IRandom random, Func<DuelBreakdown, DuelOdds> odds = null)
+        /// <param name="book">Opening book played from while the position is in it; none if null.</param>
+        /// <param name="variety">Moves up to this many pawns worse than the best may be picked, weighted toward the best,
+        /// so games do not repeat; 0 = only the best (ties within 0.01).</param>
+        public AiPlayer(RuleSet rules, int depth, IRandom random, Func<DuelBreakdown, DuelOdds> odds = null,
+                        OpeningBook book = null, float variety = 0f)
         {
+            _book = book;
+            _variety = Math.Max(0f, variety);
             _rules = rules.Clone();
             Depth = Math.Max(1, depth);
             _random = random;
@@ -48,13 +56,17 @@ namespace PawnStorm.Core
         /// <summary>
         /// Best move among <paramref name="candidates"/> (the session's legal moves). <paramref name="excluded"/> are
         /// this turn's failed MustMoveAgain captures; <paramref name="history"/> the game's repetition counts.
-        /// Ties within 0.01 pawn are broken at random.
+        /// A book move is played while the position is in the book; otherwise a random move within the variety margin of
+        /// the best, the closer to the best the likelier (ties within 0.01 pawn always count as equal).
         /// </summary>
         public Move ChooseMove(Position position, IReadOnlyList<Move> candidates, CancellationToken ct = default,
                                IReadOnlyCollection<Move> excluded = null, IReadOnlyDictionary<ulong, int> history = null,
                                DuelLedger ledger = null)
         {
             if (candidates.Count == 0) throw new InvalidOperationException("No legal moves");
+            if (_book != null && (excluded == null || excluded.Count == 0))
+                lock (_randomLock)
+                    if (_book.TryPick(position, candidates, _rules, _random, out Move bookMove)) return bookMove;
             var ctx = new Context
             {
                 Ct = ct,
@@ -62,22 +74,36 @@ namespace PawnStorm.Core
                 Ledger = _rules.TakebackDuelPolicy == TakebackDuelPolicy.ReplayRecorded ? ledger : null,
             };
             Position root = position.Clone();
-            var best = new List<Move>();
+            var values = new float[candidates.Count];
             float bestValue = float.NegativeInfinity;
-            foreach (Move m in candidates)
+            for (int i = 0; i < candidates.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                float v = MoveValue(ctx, root, m, Depth, excluded);
-                if (v > bestValue + 0.01f)
-                {
-                    bestValue = v;
-                    best.Clear();
-                    best.Add(m);
-                }
-                else if (v >= bestValue - 0.01f) best.Add(m);
+                values[i] = MoveValue(ctx, root, candidates[i], Depth, excluded);
+                bestValue = Math.Max(bestValue, values[i]);
             }
             Nodes = ctx.Nodes;
-            lock (_randomLock) return best[_random.NextInt(best.Count)];
+
+            // Weight falls linearly from the best move to zero at the margin; ties get full weight.
+            float margin = Math.Max(0.01f, _variety);
+            var weights = new float[candidates.Count];
+            float total = 0f;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                float loss = bestValue - values[i];
+                if (loss > margin) continue;
+                weights[i] = loss <= 0.01f ? 1f : 1f - loss / margin;
+                total += weights[i];
+            }
+            float r;
+            lock (_randomLock) r = _random.NextInt(1 << 24) / (float)(1 << 24) * total;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (weights[i] <= 0f) continue;
+                if (r < weights[i]) return candidates[i];
+                r -= weights[i];
+            }
+            for (int i = candidates.Count - 1; ; i--) if (weights[i] > 0f) return candidates[i]; // float rounding
         }
 
         /// <summary>Expected value of playing <paramref name="m"/> for the side to move, searching <paramref name="depth"/> plies.</summary>

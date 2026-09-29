@@ -245,7 +245,7 @@ namespace PawnStorm.Core
         }
 
         /// <summary>SAN without check marks and annotations; zero-castling ("0-0") as letters.</summary>
-        static string Clean(string san)
+        internal static string Clean(string san)
         {
             var sb = new StringBuilder(san.Length);
             foreach (char ch in san)
