@@ -38,13 +38,17 @@ namespace PawnStorm.Core
         {
             _human = humanSide;
             _ai = humanSide.Opponent();
-            _player = new AiPlayer(Rules, Math.Max(1, Math.Min(3, level)), new SeededRandom(unchecked((ulong)random.NextInt(int.MaxValue))),
-                                   OddsFor(Rules, Resolvers));
+            int depth = Math.Max(1, Math.Min(3, level));
+            _player = new AiPlayer(Rules, depth, new SeededRandom(unchecked((ulong)random.NextInt(int.MaxValue))),
+                                   OddsFor(Rules, Resolvers), OpeningBook.Default, VarietyFor(depth));
             _minThinkMs = minThinkMs;
             _runner = runner ?? ThreadPoolAiRunner.Instance;
         }
 
         static string AiName(int level) => $"AI · level {level}";
+
+        /// <summary>How much worse than the best (in pawns) a move may be and still get picked: weaker levels vary more.</summary>
+        public static float VarietyFor(int depth) => depth switch { 1 => 0.4f, 2 => 0.2f, _ => 0.1f };
 
         /// <summary>Odds duels are really played with: the configured mini-game's, or the average in RandomEachDuel mode.</summary>
         public static Func<DuelBreakdown, DuelOdds> OddsFor(RuleSet rules, IReadOnlyList<IDuelResolver> resolvers) =>
