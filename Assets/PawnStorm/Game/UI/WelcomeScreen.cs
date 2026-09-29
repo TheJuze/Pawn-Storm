@@ -15,12 +15,12 @@ namespace PawnStorm.Game
         {
             Root = Ui.Layout(app.Assets.welcomeScreen);
             Ui.Get<Label>(Root, "fail-text").text = FailText(app.CreateRules());
-            Ui.Get<Button>(Root, "start").clicked += () =>
+            Ui.OnClick(Root, "start", () =>
             {
                 app.Settings.welcomeSeen = true;
                 app.SaveSettings();
                 app.ShowMainMenu();
-            };
+            });
         }
 
         /// <summary>

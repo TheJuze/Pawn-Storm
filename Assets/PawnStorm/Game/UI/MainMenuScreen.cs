@@ -57,11 +57,13 @@ namespace PawnStorm.Game
             Mark(_colorChips, Mathf.Clamp(app.Settings.aiColor, 0, 2));
             Mark(_levelChips, Mathf.Clamp(app.Settings.aiLevel, 1, 3) - 1);
 
-            Ui.Get<Button>(Root, "play-ai").clicked += StartVsAi;
-            Ui.Get<Button>(Root, "play-hotseat").clicked += StartHotSeat;
-            Ui.Get<Button>(Root, "how-to-play").clicked += _app.ShowWelcome;
-            Ui.Get<Button>(Root, "settings").clicked += _app.ShowSettings;
-            Ui.Get<Button>(Root, "quit").clicked += Application.Quit;
+            Ui.OnClick(Root, "play-ai", StartVsAi);
+            Ui.OnClick(Root, "play-hotseat", StartHotSeat);
+            Ui.OnClick(Root, "how-to-play", _app.ShowWelcome);
+            Ui.OnClick(Root, "settings", _app.ShowSettings);
+            Button quit = Ui.OnClick(Root, "quit", Quit);
+            // In a browser Application.Quit unloads the runtime and leaves a frozen canvas; the tab is closed instead.
+            if (quit != null && Application.platform == RuntimePlatform.WebGLPlayer) quit.style.display = DisplayStyle.None;
 
             int saved = app.Settings.timeControlIndex;
             Select(saved >= 0 && saved < TimeControl.Presets.Length ? saved : Custom);
@@ -112,6 +114,15 @@ namespace PawnStorm.Game
                 HumanSide = human,
                 AiLevel = Mathf.Clamp(_app.Settings.aiLevel, 1, 3),
             });
+        }
+
+        static void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false; // Application.Quit is ignored in the Editor
+#else
+            Application.Quit();
+#endif
         }
 
         static void Mark(VisualElement chips, int index)

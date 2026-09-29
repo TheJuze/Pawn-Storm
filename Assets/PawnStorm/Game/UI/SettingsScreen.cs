@@ -52,15 +52,14 @@ namespace PawnStorm.Game
                 string presetId = id;
                 Ui.Btn(L.T(RulePresets.NameKey(presetId)), () => ApplyPreset(RulePresets.ByName(presetId), L.T(RulePresets.NameKey(presetId))), "chip", _presetChips);
             }
-            Button reset = Ui.Get<Button>(layout, "reset-default");
-            reset.clicked += () =>
+            Button reset = Ui.OnClick(layout, "reset-default", () =>
             {
                 // Unlike a preset, a reset restores the player options (mini-game, animations…) too.
                 _rules = _app.CreateDefaultRules();
                 Rebuild();
                 _note.text = L.T("settings.preset_applied", L.T("settings.reset_default"));
-            };
-            reset.style.display = _devMode ? DisplayStyle.Flex : DisplayStyle.None;
+            });
+            if (reset != null) reset.style.display = _devMode ? DisplayStyle.Flex : DisplayStyle.None;
             _presetInfo = Ui.Get<Label>(layout, "preset-info");
 
             Toggle fast = Ui.Get<Toggle>(layout, "fast-animations");
@@ -73,8 +72,8 @@ namespace PawnStorm.Game
 
             _note = Ui.Get<Label>(layout, "note");
             _note.text = "";
-            Ui.Get<Button>(layout, "save").clicked += Save;
-            Ui.Get<Button>(layout, "cancel").clicked += _app.ShowMainMenu;
+            Ui.OnClick(layout, "save", Save);
+            Ui.OnClick(layout, "cancel", _app.ShowMainMenu);
 
             BuildForm();
         }

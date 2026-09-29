@@ -82,11 +82,11 @@
                     <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.settings" />
                 </Bindings>
             </ui:Button>
-            <ui:Button name="quit" text="Quit" class="btn menu-btn">
+            <!-- <ui:Button name="quit" text="Quit" class="btn menu-btn">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.quit" />
                 </Bindings>
-            </ui:Button>
+            </ui:Button> -->
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

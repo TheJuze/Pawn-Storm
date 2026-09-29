@@ -80,6 +80,22 @@ namespace PawnStorm.Game
             return e;
         }
 
+        /// <summary>
+        /// Wires the button named <paramref name="name"/> to <paramref name="onClick"/>. A button removed from the
+        /// layout is only reported, so deleting it in UI Builder does not break the screen.
+        /// </summary>
+        public static Button OnClick(VisualElement root, string name, Action onClick)
+        {
+            Button b = root.Q<Button>(name);
+            if (b == null)
+            {
+                Debug.LogWarning($"[Pawn Storm] UXML layout has no Button named '{name}'; its action is unavailable.");
+                return null;
+            }
+            b.clicked += onClick;
+            return b;
+        }
+
         static void AddClasses(VisualElement e, string classes)
         {
             if (string.IsNullOrEmpty(classes)) return;
