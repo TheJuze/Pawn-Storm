@@ -199,7 +199,7 @@ namespace PawnStorm.Core.Tests
         {
             var b = Duel(SupportFen, "e3d5", new RuleSet());
             Assert.AreEqual(1f, b.DefenderUnderdog, Eps);
-            Assert.AreEqual(3f, b.Defense, Eps, "pawn 1 + стойкость 1 + support 2 − pressure 1");
+            Assert.AreEqual(3f, b.Defense, Eps, "pawn 1 + resilience 1 + support 2 − pressure 1");
         }
 
         [Test]

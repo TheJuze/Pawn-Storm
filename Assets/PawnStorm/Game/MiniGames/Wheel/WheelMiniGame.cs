@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace PawnStorm.Game
 {
     /// <summary>
-    /// "Колесо": green attack sector of size P, red defence sector; the attacker spins.
+    /// "Wheel": green attack sector of size P, red defence sector; the attacker spins.
     /// The stop point u ~ U[0,1) is drawn first and the wheel is animated onto it: u &lt; P → attack wins.
     /// </summary>
     public sealed class WheelMiniGame : MonoBehaviour, IDuelMiniGame

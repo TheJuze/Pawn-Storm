@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 namespace PawnStorm.Game
 {
     /// <summary>
-    /// "Прятки": the defender hides in k of N cells (picked by a human, or placed at random), the attacker opens one.
+    /// "Hide-and-seek": the defender hides in k of N cells (picked by a human, or placed at random), the attacker opens one.
     /// Randomness comes from the automatic side, so P(attack wins) = 1 − k/N whenever one side is random.
     /// </summary>
     public sealed class HideSeekMiniGame : MonoBehaviour, IDuelMiniGame

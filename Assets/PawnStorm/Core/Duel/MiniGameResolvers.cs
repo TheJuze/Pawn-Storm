@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace PawnStorm.Core
 {
     /// <summary>
-    /// "Прятки": a grid of N cells (4..20), the defender hides in k = round(P_def·N) of them (1..N−1),
+    /// "Hide-and-seek": a grid of N cells (4..20), the defender hides in k = round(P_def·N) of them (1..N−1),
     /// the attacker opens one cell; opening a hiding spot fails the attack. N minimises |k/N − P_def|.
     /// P(attack wins) = 1 − k/N whenever the hides or the pick is uniformly random.
     /// </summary>
@@ -67,7 +67,7 @@ namespace PawnStorm.Core
     }
 
     /// <summary>
-    /// "Колесо": an attack sector and a defence sector proportional to the chances; one spin.
+    /// "Wheel": an attack sector and a defence sector proportional to the chances; one spin.
     /// The pointer position u ~ U[0,1) decides: u &lt; P → attack wins. Exact chance.
     /// </summary>
     public sealed class WheelResolver : IDuelResolver
@@ -86,7 +86,7 @@ namespace PawnStorm.Core
     }
 
     /// <summary>
-    /// "Карты": a deck of 20 face-down cards, swords = round(P·20) (1..19), the rest shields.
+    /// "Cards": a deck of 20 face-down cards, swords = round(P·20) (1..19), the rest shields.
     /// The deck is shuffled at random; the attacker draws one: sword → attack wins. P = swords/20.
     /// </summary>
     public sealed class CardsResolver : IDuelResolver

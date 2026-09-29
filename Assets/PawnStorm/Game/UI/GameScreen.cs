@@ -464,7 +464,7 @@ namespace PawnStorm.Game
             return pseudo.Where(m => m.From == from && m.IsCapture && !_s.Match.LegalMoves.Contains(m)).ToList();
         }
 
-        /// <summary>"Нет ходов: …" with the rule that stops the piece (pin, check, blocked capture) if there is one.</summary>
+        /// <summary>"No moves: …" with the rule that stops the piece (pin, check, blocked capture) if there is one.</summary>
         string NoMovesReason(int from)
         {
             var pseudo = new List<Move>();

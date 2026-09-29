@@ -9,7 +9,7 @@ namespace PawnStorm.Core
     {
         public string ResolverId;
         public string ResolverNameKey;
-        /// <summary>Human-readable result line, e.g. "🎲 3 и 5 → 5 vs 4".</summary>
+        /// <summary>Human-readable result line, e.g. "🎲 3 and 5 → 5 vs 4".</summary>
         public string Detail;
         /// <summary>Dice: first attack die, second attack die, defence die (last round only). Null for other mini-games.</summary>
         public int[] Rolls;

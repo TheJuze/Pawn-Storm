@@ -85,7 +85,7 @@ namespace PawnStorm.Core
         /// <summary>Raised after any state change (move, duel phase, offer, clock start/stop, game end).</summary>
         event Action Changed;
 
-        /// <summary>One-off messages for the player, e.g. "ИИ отклонил ничью".</summary>
+        /// <summary>One-off messages for the player, e.g. "The AI declined the draw".</summary>
         event Action<Msg> Notice;
 
         /// <summary>Call once after the UI has subscribed: lets an AI that plays white make its first move.</summary>

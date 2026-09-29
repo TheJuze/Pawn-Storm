@@ -192,7 +192,7 @@ namespace PawnStorm.Game
             _ => L.T("fail.generic")
         };
 
-        /// <summary>"Конь e3 × пешка d5: успех (43%)" / localized equivalent.</summary>
+        /// <summary>"Knight e3 × pawn d5: success (43%)" in the current language.</summary>
         public static string DuelSummary(PlyRecord p)
         {
             TurnResult t = p.Turn;

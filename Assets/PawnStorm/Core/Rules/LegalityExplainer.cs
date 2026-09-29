@@ -41,7 +41,7 @@ namespace PawnStorm.Core
 
         /// <summary>
         /// Warning text if a failure of this (legal) capture could checkmate the mover, e.g.
-        /// "При провале дуэли пешка с e5 займёт d4 и поставит мат вашему королю." — null if it cannot.
+        /// "If the duel fails, the pawn from e5 takes d4 and mates your king." — null if it cannot.
         /// </summary>
         /// <param name="excluded">This turn's failed MustMoveAgain captures.</param>
         public static Msg MateWarning(Position pos, Move m, RuleSet r, IReadOnlyCollection<Move> excluded = null)
