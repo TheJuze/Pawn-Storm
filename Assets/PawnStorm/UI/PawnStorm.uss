@@ -99,7 +99,13 @@
 .board-area { flex-grow: 1; flex-shrink: 1; align-items: center; justify-content: center; min-width: 200px; min-height: 200px; }
 .board-wrap { flex-grow: 1; align-self: stretch; align-items: center; justify-content: center; }
 .side-panel { width: 440px; margin-left: 16px; flex-shrink: 0; }
-.game-screen.portrait .side-panel { width: auto; margin-left: 0; margin-top: 12px; flex-grow: 0; height: 45%; }
+.game-screen.portrait .side-panel { width: auto; margin-left: 0; margin-top: 12px; flex-grow: 1; }
+/* Portrait: the board area takes all the height it can, up to a square of the full width (GameScreen sets that
+   max-height; aspect-ratio would also narrow the area when it shrinks). The side panel gets the rest, and only the
+   board gives way on a short screen. */
+.game-screen.portrait .board-area { flex-basis: 100%; }
+/* Only the move list gives up height; the panels, toggle and button rows keep their content size. */
+.side-panel > * { flex-shrink: 0; }
 
 .board { position: relative; border-radius: 3px; overflow: hidden; }
 .square { position: absolute; width: 12.5%; height: 12.5%; }
@@ -168,8 +174,10 @@
 .advantage { font-size: 18px; -unity-font-style: bold; color: #9ac56a; margin-left: 8px; }
 
 /* ---------- moves ---------- */
-.moves-box { flex-grow: 1; background-color: var(--panel); border-radius: 4px; margin: 4px 0; min-height: 120px; }
-.move-list { flex-grow: 1; }
+.side-panel > .moves-box { flex-shrink: 1; }
+/* flex-basis 0: a long move list must not claim its full height and squeeze its neighbours. */
+.moves-box { flex-grow: 1; flex-basis: 0; background-color: var(--panel); border-radius: 4px; margin: 4px 0; min-height: 120px; }
+.move-list { flex-grow: 1; flex-basis: 0; }
 .move-scroll { flex-grow: 1; }
 .move-row { flex-direction: row; }
 .move-row:hover { background-color: #2e2c29; }
@@ -179,7 +187,7 @@
 .move-cell.duel { color: #e5c07b; }
 .move-cell.current { background-color: #2f4d63; color: white; }
 .move-cell.empty { color: #555; }
-.nav-row { flex-direction: row; justify-content: center; border-top-width: 1px; border-color: #3a3835; }
+.nav-row { flex-shrink: 0; flex-direction: row; justify-content: center; border-top-width: 1px; border-color: #3a3835; }
 .btn.nav { flex-grow: 1; font-size: 18px; }
 .actions-row { flex-direction: row; }
 .btn.action { flex-grow: 1; font-size: 24px; padding: 6px; }

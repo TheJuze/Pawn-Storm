@@ -81,9 +81,14 @@ namespace PawnStorm.Game
             _config = config;
 
             Root = Ui.El("game-screen");
-            Root.RegisterCallback<GeometryChangedEvent>(e => Root.EnableInClassList("portrait", e.newRect.width < e.newRect.height));
-
             VisualElement boardArea = Ui.El("board-area", Root);
+            Root.RegisterCallback<GeometryChangedEvent>(e =>
+            {
+                bool portrait = e.newRect.width < e.newRect.height;
+                Root.EnableInClassList("portrait", portrait);
+                // Portrait: no taller than the full-width square, so the leftover height goes to the side panel.
+                boardArea.style.maxHeight = portrait ? new StyleLength(Root.contentRect.width) : new StyleLength(StyleKeyword.Null);
+            });
             VisualElement boardWrap = Ui.El("board-wrap", boardArea);
             _board = new BoardView(_assets) { ShowCoordinates = app.Settings.coordinates };
             boardWrap.Add(_board);
