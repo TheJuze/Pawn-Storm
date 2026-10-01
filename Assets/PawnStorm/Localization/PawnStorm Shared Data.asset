@@ -1371,6 +1371,18 @@ MonoBehaviour:
     m_Key: player.opponent
     m_Metadata:
       m_Items: []
+  - m_Id: 1283072900194304
+    m_Key: menu.play_online
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283072925360128
+    m_Key: online.choice_text
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283072925360129
+    m_Key: online.or_join
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

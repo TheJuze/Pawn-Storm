@@ -35,6 +35,9 @@
 .btn.primary:hover { background-color: #72b22c; }
 .btn.danger { background-color: #b33a3a; color: white; }
 .btn.danger:hover { background-color: #c94646; }
+/* Online play: blue, so it does not merge with the green local-game buttons above it. */
+.btn.online { background-color: var(--accent-2); color: white; }
+.btn.online:hover { background-color: #4aa3f0; }
 
 /* ---------- main menu ---------- */
 .menu-screen { flex-grow: 1; align-items: center; justify-content: center; }
@@ -81,6 +84,10 @@
 .menu-btn { margin-top: 8px; padding: 14px; font-size: 20px; }
 
 /* ---------- online ---------- */
+.menu-btn.online { margin-top: 16px; }
+.online-choice { align-items: stretch; min-width: 320px; }
+.online-choice > .menu-btn { margin-top: 0; }
+.online-or { margin-top: 16px; -unity-text-align: middle-center; color: #999; }
 .join-row { flex-direction: row; margin-top: 8px; }
 .join-code { flex-grow: 1; margin: 0 8px 0 0; font-size: 22px; }
 .join-code > .unity-text-field__input { padding: 10px; -unity-text-align: middle-center; letter-spacing: 6px; -unity-font-style: bold; }

@@ -22,7 +22,6 @@ namespace PawnStorm.Game
         // Chip groups over TimeControl.CustomBaseSeconds / CustomIncrements, and the chosen indices.
         readonly ToggleButtonGroup _customBase, _customIncrement;
         int _baseIndex, _incrementIndex;
-        readonly TextField _joinCode;
         int _selected = 3; // 10+0
         /// <summary>The time control kept when the custom-time window is cancelled.</summary>
         int _confirmed;
@@ -79,15 +78,7 @@ namespace PawnStorm.Game
 
             Ui.OnClick(Root, "play-ai", StartVsAi);
             Ui.OnClick(Root, "play-hotseat", StartHotSeat);
-            Ui.OnClick(Root, "online-host", HostOnline);
-            Ui.OnClick(Root, "online-join", JoinOnline);
-            _joinCode = Ui.Get<TextField>(Root, "join-code");
-            _joinCode.textEdition.placeholder = L.T("online.code_placeholder");
-            _joinCode.RegisterValueChangedCallback(e => _joinCode.SetValueWithoutNotify(e.newValue.ToUpperInvariant()));
-            _joinCode.RegisterCallback<KeyDownEvent>(e =>
-            {
-                if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) JoinOnline();
-            });
+            Ui.OnClick(Root, "play-online", OpenOnline);
             OnlineService.Instance.Failed += OnOnlineFailed;
             Ui.OnClick(Root, "history", _app.ShowHistory);
             Ui.OnClick(Root, "how-to-play", _app.ShowWelcome);
@@ -180,6 +171,46 @@ namespace PawnStorm.Game
         }
 
         void OnOnlineFailed(string key) => _dialogs.Toast(L.T(key), 6f);
+
+        /// <summary>The online window: create a game (time control and colour from the menu) or join one by its code.</summary>
+        async void OpenOnline()
+        {
+            VisualElement content = Ui.El("online-choice");
+            Button create = Ui.Btn(L.T("menu.online_host"), null, "btn primary menu-btn", content);
+            Ui.Lbl(L.T("online.or_join"), "online-or", content);
+            VisualElement row = Ui.El("join-row", content);
+            var field = new TextField { maxLength = 6 };
+            field.AddToClassList("join-code");
+            field.textEdition.placeholder = L.T("online.code_placeholder");
+            row.Add(field);
+            Button join = Ui.Btn(L.T("menu.online_join"), null, "btn primary join-btn", row);
+
+            string action = null;
+            var close = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
+            void Pick(string what)
+            {
+                action = what;
+                close.Cancel();
+            }
+            void TryJoin()
+            {
+                if (field.value.Trim().Length < 6) _dialogs.Toast(L.T("online.code_too_short"));
+                else Pick("join");
+            }
+            create.clicked += () => Pick("host");
+            join.clicked += TryJoin;
+            field.RegisterValueChangedCallback(e => field.SetValueWithoutNotify(e.newValue.ToUpperInvariant()));
+            field.RegisterCallback<KeyDownEvent>(e =>
+            {
+                if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) TryJoin();
+            });
+
+            await _dialogs.Choice(L.T("online.host_title"), L.T("online.choice_text"), content, close.Token, L.T("action.cancel"));
+            close.Dispose();
+            if (_life.IsCancellationRequested) return;
+            if (action == "host") HostOnline();
+            else if (action == "join") JoinOnline(field.value.Trim().ToUpperInvariant());
+        }
 
         /// <summary>
         /// Opens an online game with the chosen time control and colour and shows its code (Copy / Share) until a guest
@@ -274,14 +305,8 @@ namespace PawnStorm.Game
         /// Joins the game with the typed code. The game screen opens when the host's game arrives (AppRoot); until then a
         /// "Connecting..." window can cancel.
         /// </summary>
-        async void JoinOnline()
+        async void JoinOnline(string code)
         {
-            string code = _joinCode.value.Trim().ToUpperInvariant();
-            if (code.Length < 6)
-            {
-                _dialogs.Toast(L.T("online.code_too_short"));
-                return;
-            }
             OnlineService net = OnlineService.Instance;
             net.LocalName = _app.PlayerName;
             var waiting = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);

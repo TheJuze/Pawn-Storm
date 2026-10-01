@@ -29,7 +29,7 @@ namespace PawnStorm.Game
 
         public int OpenCount { get; private set; }
 
-        /// <summary>Shows a modal with buttons; returns the index of the pressed one (-1 if cancelled or closed with Esc).</summary>
+        /// <summary>Shows a modal with buttons; returns the index of the pressed one (-1 if cancelled, closed with Esc or by a click outside).</summary>
         public Task<int> Choice(string title, string text, CancellationToken ct, params string[] buttons) =>
             Choice(title, text, null, ct, buttons);
 
@@ -52,6 +52,8 @@ namespace PawnStorm.Game
                 int index = i;
                 Ui.Btn(buttons[i], () => tcs.TrySetResult(index), i == 0 ? firstClass : "btn", row);
             }
+            // A click outside the window closes it like Esc (-1).
+            veil.RegisterCallback<PointerDownEvent>(e => { if (e.target == veil) tcs.TrySetResult(-1); });
             System.Action closer = () => tcs.TrySetResult(-1);
             _closers.Add(closer);
             OpenCount++;

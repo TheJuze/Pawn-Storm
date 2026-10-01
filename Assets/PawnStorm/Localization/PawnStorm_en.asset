@@ -1283,7 +1283,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 1280207418810368
-    m_Localized: Create an online game
+    m_Localized: Create a game
     m_Metadata:
       m_Items: []
   - m_Id: 1280207418810369
@@ -1384,6 +1384,18 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 1280207418810393
     m_Localized: Opponent
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283072900194304
+    m_Localized: Play online
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283072925360128
+    m_Localized: A new game uses the time control and colour chosen in the menu.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283072925360129
+    m_Localized: or enter your opponent's code
     m_Metadata:
       m_Items: []
   references:
