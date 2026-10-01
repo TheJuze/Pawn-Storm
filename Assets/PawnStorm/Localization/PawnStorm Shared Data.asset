@@ -1263,6 +1263,114 @@ MonoBehaviour:
     m_Key: history.title
     m_Metadata:
       m_Items: []
+  - m_Id: 1280207389450240
+    m_Key: duel.waiting_for
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810368
+    m_Key: menu.online_host
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810369
+    m_Key: menu.online_join
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810370
+    m_Key: menu.online_section
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810371
+    m_Key: online.code_placeholder
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810372
+    m_Key: online.code_too_short
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810373
+    m_Key: online.connecting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810374
+    m_Key: online.connection_lost
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810375
+    m_Key: online.copied
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810376
+    m_Key: online.copy
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810377
+    m_Key: online.copy_failed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810378
+    m_Key: online.creating
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810379
+    m_Key: online.desync
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810380
+    m_Key: online.failed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810381
+    m_Key: online.host_text
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810382
+    m_Key: online.host_title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810383
+    m_Key: online.join_failed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810384
+    m_Key: online.join_title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810385
+    m_Key: online.opponent_away
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810386
+    m_Key: online.opponent_left
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810387
+    m_Key: online.session_full
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810388
+    m_Key: online.share
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810389
+    m_Key: online.share_text
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810390
+    m_Key: online.share_text_url
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810391
+    m_Key: online.version_mismatch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810392
+    m_Key: online.waiting_guest
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1280207418810393
+    m_Key: player.opponent
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

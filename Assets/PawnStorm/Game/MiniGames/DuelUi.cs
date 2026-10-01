@@ -87,9 +87,62 @@ namespace PawnStorm.Game
         /// <summary>
         /// The attacker's start of the duel: <paramref name="start"/> clicked or, with auto-start on (the checkbox
         /// by the move list), the auto-start pause (time to withdraw with Esc). Returns false if the attacker withdrew.
+        /// An attacker on the other device decides there: the button is hidden and the window waits.
         /// </summary>
-        public static Task<bool> StartOrWithdraw(DuelContext ctx, Frame f, Button start) =>
-            CommitOrWithdraw(ctx, f, t => WaitStart(ctx, start, t));
+        public static async Task<bool> StartOrWithdraw(DuelContext ctx, Frame f, Button start)
+        {
+            if (!ctx.IsLocal(ctx.Attacker))
+            {
+                start.style.display = DisplayStyle.None;
+                Waiting(ctx, f, ctx.Attacker);
+            }
+            int go = await ctx.Decide(ctx.Attacker,
+                async t => await CommitOrWithdraw(ctx, f, t2 => WaitStart(ctx, start, t2)) ? 1 : -1,
+                v => v == 1 || v == -1);
+            Committed(f);
+            return go == 1;
+        }
+
+        /// <summary>
+        /// The attacker picks one of <paramref name="items"/> (the pick commits) or withdraws. An attacker on the other
+        /// device picks there. Returns (false, -1) if the attacker withdrew.
+        /// </summary>
+        public static async Task<(bool committed, int value)> PickOrWithdraw(DuelContext ctx, Frame f, VisualElement[] items)
+        {
+            if (!ctx.IsLocal(ctx.Attacker)) Waiting(ctx, f, ctx.Attacker);
+            int pick = await ctx.Decide(ctx.Attacker, async t =>
+            {
+                SetPickable(items, true);
+                try
+                {
+                    var (ok, value) = await CommitOrWithdrawPick(ctx, f, t2 => WaitPick(items, t2));
+                    return ok ? value : -1;
+                }
+                finally { SetPickable(items, false); }
+            }, v => v >= -1 && v < items.Length);
+            Committed(f);
+            return (pick >= 0, pick);
+        }
+
+        /// <summary><paramref name="side"/> picks one of <paramref name="items"/> (no withdrawing), here or on the other device.</summary>
+        public static Task<int> Pick(DuelContext ctx, Frame f, Side side, VisualElement[] items)
+        {
+            if (!ctx.IsLocal(side)) Waiting(ctx, f, side);
+            return ctx.Decide(side, async t =>
+            {
+                SetPickable(items, true);
+                try { return await WaitPick(items, t); }
+                finally { SetPickable(items, false); }
+            }, v => v >= 0 && v < items.Length);
+        }
+
+        static void SetPickable(VisualElement[] items, bool on)
+        {
+            foreach (VisualElement item in items) item.EnableInClassList("pickable", on);
+        }
+
+        /// <summary>The choice is <paramref name="side"/>'s, made on the other device: "Waiting for Black…".</summary>
+        public static void Waiting(DuelContext ctx, Frame f, Side side) => f.Status.text = L.T("duel.waiting_for", UiText.SideNom(side));
 
         static async Task WaitStart(DuelContext ctx, Button start, CancellationToken ct)
         {

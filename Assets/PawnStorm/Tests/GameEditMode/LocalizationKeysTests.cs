@@ -19,7 +19,8 @@ namespace PawnStorm.Game.Tests
         static readonly Regex UxmlBinding = new Regex(@"<UnityEngine\.Localization\.LocalizedString\b[^>]*>");
         static readonly Regex Attr = new Regex(@"\b(table|entry)=""([^""]*)""");
         // A string literal shaped like a key: lower-case dotted segments, e.g. "settings.nickname".
-        static readonly Regex KeyLiteral = new Regex(@"(?<![\w@$])""([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)""");
+        // A literal followed by "+" is only the start of a key built at runtime ("fail.tie_destroyed" + tail): not checked.
+        static readonly Regex KeyLiteral = new Regex(@"(?<![\w@$])""([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)""(?!\s*\+)");
 
         StringTableCollection _collection;
         HashSet<string> _keys;
@@ -66,6 +67,7 @@ namespace PawnStorm.Game.Tests
                         foreach (Match m in KeyLiteral.Matches(lines[i]))
                         {
                             string key = m.Groups[1].Value;
+                            if (key.EndsWith(".json") || key.EndsWith(".csv")) continue; // file names
                             if (prefixes.Contains(key.Split('.')[0]) && !_keys.Contains(key))
                                 problems.Add($"{file}:{i + 1} '{key}'");
                         }

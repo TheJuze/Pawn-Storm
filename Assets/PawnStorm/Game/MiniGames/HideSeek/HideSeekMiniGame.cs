@@ -45,7 +45,11 @@ namespace PawnStorm.Game
                 if (ctx.Request.SameDevice && ctx.AttackerIsHuman)
                     await DuelUi.PassDevice(ctx, ctx.Defender, L.T("hideseek.pass_pick_hides", k));
                 ctx.Request.SetActor(ctx.Defender);
-                hides = await PickHides(ctx, f, cells, k);
+                if (!ctx.IsLocal(ctx.Defender)) DuelUi.Waiting(ctx, f, ctx.Defender);
+                // The spots travel as a bit mask (at most 20 cells).
+                int mask = await ctx.Decide(ctx.Defender, async t => ToMask(await PickHides(ctx, f, cells, k)),
+                    v => v > 0 && v < 1 << n && CountBits(v) == k);
+                hides = FromMask(mask, n);
                 foreach (var c in cells) c.RemoveFromClassList("selected");
             }
             else
@@ -64,18 +68,16 @@ namespace PawnStorm.Game
                     await DuelUi.PassDevice(ctx, ctx.Attacker, L.T("hideseek.pass_open_cell"));
                 ctx.Request.SetActor(ctx.Attacker);
                 f.Status.text = L.T("hideseek.open_cell_prompt", attacker);
-                foreach (var c in cells) c.AddToClassList("pickable");
                 if (manual)
                 {
-                    pick = await DuelUi.WaitPick(cells, ct); // already committed before the defender hid
+                    pick = await DuelUi.Pick(ctx, f, ctx.Attacker, cells); // already committed before the defender hid
                 }
                 else
                 {
-                    var (committed, chosen) = await DuelUi.CommitOrWithdrawPick(ctx, f, t => DuelUi.WaitPick(cells, t));
+                    var (committed, chosen) = await DuelUi.PickOrWithdraw(ctx, f, cells);
                     if (!committed) return DuelOutcome.Withdrawn;
                     pick = chosen;
                 }
-                foreach (var c in cells) c.RemoveFromClassList("pickable");
             }
             else
             {
@@ -96,6 +98,27 @@ namespace PawnStorm.Game
             }
             DuelVerdict hsVerdict = HideSeekResolver.Resolve(hides, pick);
             return await DuelUi.Finish(ctx, f, hsVerdict, L.T("hideseek.reveal", pick + 1, n, L.T(hides.Contains(pick) ? "hideseek.reveal.defender" : "hideseek.reveal.empty")));
+        }
+
+        static int ToMask(HashSet<int> cells)
+        {
+            int mask = 0;
+            foreach (int c in cells) mask |= 1 << c;
+            return mask;
+        }
+
+        static HashSet<int> FromMask(int mask, int n)
+        {
+            var cells = new HashSet<int>();
+            for (int i = 0; i < n; i++) if ((mask & (1 << i)) != 0) cells.Add(i);
+            return cells;
+        }
+
+        static int CountBits(int v)
+        {
+            int n = 0;
+            for (; v != 0; v &= v - 1) n++;
+            return n;
         }
 
         static async Task<HashSet<int>> PickHides(DuelContext ctx, DuelUi.Frame f, VisualElement[] cells, int k)

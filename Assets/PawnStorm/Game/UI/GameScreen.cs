@@ -18,7 +18,7 @@ namespace PawnStorm.Game
         void Dispose();
     }
 
-    public enum GameMode { HotSeat, VsAI }
+    public enum GameMode { HotSeat, VsAI, Online }
 
     /// <summary>How to (re)start a game.</summary>
     public sealed class GameConfig
@@ -32,6 +32,20 @@ namespace PawnStorm.Game
         public string StartFen;
         /// <summary>A finished game from the history, shown read-only; null = a new game.</summary>
         public PgnGame Review;
+        /// <summary>Online: the game as the host set it up (rules, clock, colours, names).</summary>
+        public OnlineSetup Online;
+        /// <summary>Online: this device hosts the game (else it joined it).</summary>
+        public bool OnlineHost;
+
+        public static GameConfig ForOnline(OnlineSetup setup, bool host) => new GameConfig
+        {
+            Mode = GameMode.Online,
+            Online = setup,
+            OnlineHost = host,
+            TimeControl = setup.TimeControl,
+            Rules = setup.rules,
+            HumanSide = host ? setup.HostSide : setup.HostSide.Opponent(),
+        };
     }
 
     /// <summary>
@@ -71,6 +85,11 @@ namespace PawnStorm.Game
         bool _endShown;
         readonly bool[] _lowBeeped = new bool[2];
         CancellationTokenSource _drawDialog, _takebackDialog, _picker;
+        /// <summary>Online game, or null.</summary>
+        OnlineSession _online;
+        Label _onlineBanner;
+        /// <summary>Online: this screen is replaced by a fresh one for the same game (a reconnect); the game goes on.</summary>
+        bool _handedOver;
 
         public VisualElement Root { get; }
 
@@ -142,6 +161,9 @@ namespace PawnStorm.Game
             // Always shown (disabled until the first duel), so browsing the history never resizes the panel.
             _openDuel = Ui.Btn(L.T("action.open_duel"), OpenShownDuel, "btn info-open-duel", side);
 
+            _onlineBanner = Ui.Lbl("", "online-banner", boardArea);
+            _onlineBanner.pickingMode = PickingMode.Ignore;
+
             VisualElement overlay = Ui.El("overlay", Root);
             overlay.pickingMode = PickingMode.Ignore;
             _dialogs = new Dialogs(overlay, _assets);
@@ -178,6 +200,17 @@ namespace PawnStorm.Game
             if (c.Review != null) return new ReplaySession(c.Review, resolvers);
             var random = new SeededRandom((ulong)DateTime.Now.Ticks);
             var time = new StopwatchTimeSource();
+            if (c.Mode == GameMode.Online)
+            {
+                OnlineService net = OnlineService.Instance;
+                OnlineSetup o = c.Online;
+                _online = new OnlineSession(o.rules, o.TimeControl, time, host, resolvers, net, c.OnlineHost, c.HumanSide,
+                    o.whiteName, o.blackName, seed: (ulong)DateTime.Now.Ticks ^ (ulong)Environment.TickCount, catchUpSeq: c.OnlineHost ? 0 : o.logLength);
+                _online.Problem += Debug.LogError;
+                net.Failed += OnOnlineFailed;
+                if (c.OnlineHost) net.Game = _online;
+                return _online;
+            }
             if (c.Mode == GameMode.VsAI)
                 return new VsAISession(c.Rules, c.TimeControl, time, random, host, c.HumanSide, c.AiLevel, resolvers,
                     humanName: Nickname(_app.Settings.nickname, "player.default"), aiName: L.T("player.ai_level", c.AiLevel), start: Start(c),
@@ -193,6 +226,22 @@ namespace PawnStorm.Game
         static Position Start(GameConfig c) => string.IsNullOrEmpty(c.StartFen) ? null : Fen.Parse(c.StartFen);
 
         void OnNotice(Msg message) => _dialogs.Toast(L.T(message));
+
+        void OnOnlineFailed(string key) => _dialogs.Toast(L.T(key), 6f);
+
+        /// <summary>Online: this screen gives way to a fresh one for the same game (after a reconnect), so it must not end it.</summary>
+        public void HandOver() => _handedOver = true;
+
+        /// <summary>"Opponent disconnected: waiting 0:45" while the other device is gone.</summary>
+        void UpdateOnlineBanner()
+        {
+            TimeSpan? away = _online.Phase == SessionPhase.GameOver ? null : _online.OpponentAway;
+            _onlineBanner.style.display = away.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!away.HasValue) return;
+            TimeSpan left = OnlineSession.Grace - away.Value;
+            if (left < TimeSpan.Zero) left = TimeSpan.Zero;
+            _onlineBanner.text = L.T("online.opponent_away", $"{(int)left.TotalMinutes}:{left.Seconds:00}");
+        }
 
         // ---- who acts from this device ----
 
@@ -662,7 +711,7 @@ namespace PawnStorm.Game
                 White = _s.Player(Side.White).Name,
                 Black = _s.Player(Side.Black).Name,
                 TimeControl = c.Control,
-                Mode = SingleHuman != null ? SessionMode.VsAI : SessionMode.HotSeat,
+                Mode = _config.Mode == GameMode.Online ? SessionMode.Online : SingleHuman != null ? SessionMode.VsAI : SessionMode.HotSeat,
                 HumanSide = SingleHuman ?? Side.White,
                 AiLevel = _config.Review?.AiLevel ?? _config.AiLevel,
                 WhiteLeft = c.IsUnlimited ? (TimeSpan?)null : c.Remaining(Side.White),
@@ -763,8 +812,17 @@ namespace PawnStorm.Game
             {
                 await Ui.Delay(delay, _life.Token);
                 GameStatus st = _s.Match.Status;
-                pick = await _dialogs.Choice(UiText.Result(st), null, DuelStatsElement(), _life.Token,
-                    L.T("action.rematch"), L.T("action.analysis"), L.T("menu.export_pgn"), L.T("menu.exit_to_menu"));
+                string title = st.Reason == GameEndReason.OpponentLeft ? $"{UiText.Result(st)}\n{L.T("online.opponent_left")}" : UiText.Result(st);
+                if (_online != null)
+                {
+                    // No rematch online yet: both players would have to agree on a new game. Indices shift past it.
+                    int online = await _dialogs.Choice(title, null, DuelStatsElement(), _life.Token,
+                        L.T("action.analysis"), L.T("menu.export_pgn"), L.T("menu.exit_to_menu"));
+                    pick = online < 0 ? online : online + 1;
+                }
+                else
+                    pick = await _dialogs.Choice(title, null, DuelStatsElement(), _life.Token,
+                        L.T("action.rematch"), L.T("action.analysis"), L.T("menu.export_pgn"), L.T("menu.exit_to_menu"));
             }
             catch (OperationCanceledException) { return; }
             finally { _endDialogOpen = false; }
@@ -790,6 +848,7 @@ namespace PawnStorm.Game
         {
             _s.Tick();
             UpdateClocks();
+            if (_online != null) UpdateOnlineBanner();
 
             if (_input == null) return;
             bool back = _input.Back.WasPressedThisFrame();
@@ -824,6 +883,15 @@ namespace PawnStorm.Game
             _s.Notice -= OnNotice;
             _life.Cancel();
             _life.Dispose();
+            if (_online != null)
+            {
+                OnlineService.Instance.Failed -= OnOnlineFailed;
+                if (_handedOver)
+                {
+                    _online.Close(); // the next screen plays on; nothing ends and nothing is saved here
+                    return;
+                }
+            }
             // Ends a running game cleanly so pending mini-games and timers stop.
             if (_s.Phase != SessionPhase.GameOver)
             {
@@ -836,6 +904,7 @@ namespace PawnStorm.Game
                 _endShown = true;
                 SaveToHistory();
             }
+            _online?.Close(); // a guest's resignation is only sent: its duel in flight is cancelled here
         }
     }
 }

@@ -80,6 +80,20 @@
 .custom-tc .chip { min-width: 52px; }
 .menu-btn { margin-top: 8px; padding: 14px; font-size: 20px; }
 
+/* ---------- online ---------- */
+.join-row { flex-direction: row; margin-top: 8px; }
+.join-code { flex-grow: 1; margin: 0 8px 0 0; font-size: 22px; }
+.join-code > .unity-text-field__input { padding: 10px; -unity-text-align: middle-center; letter-spacing: 6px; -unity-font-style: bold; }
+.join-btn { padding: 10px 22px; font-size: 20px; }
+.online-wait { align-items: stretch; }
+/* The join code: big and selectable (a read-only field, so it can be copied by hand where the buttons cannot). */
+.online-code { margin: 4px 0 12px 0; }
+.online-code > .unity-text-field__input { font-size: 44px; -unity-font-style: bold; letter-spacing: 10px; -unity-text-align: middle-center; padding: 8px; color: var(--text-strong); }
+.online-code-buttons { flex-direction: row; justify-content: center; }
+.online-code-buttons > .btn { flex-grow: 1; margin: 0 4px; padding: 10px; font-size: 18px; }
+.online-status { margin-top: 12px; -unity-text-align: middle-center; color: #999; white-space: normal; }
+.online-banner { position: absolute; top: 8px; left: 0; right: 0; align-self: center; -unity-text-align: middle-center; background-color: #6b3a1f; color: white; padding: 6px 14px; border-radius: 4px; font-size: 16px; display: none; }
+
 /* ---------- welcome ---------- */
 .welcome-card { width: 640px; }
 .welcome-point { flex-direction: row; align-items: center; margin: 6px 0; }

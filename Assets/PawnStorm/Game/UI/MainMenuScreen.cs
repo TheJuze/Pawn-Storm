@@ -1,4 +1,6 @@
+using System;
 using System.Threading;
+using System.Threading.Tasks;
 using PawnStorm.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -6,7 +8,7 @@ using UnityEngine.UIElements;
 namespace PawnStorm.Game
 {
     /// <summary>
-    /// Main menu: time control, game vs AI (colour, level), hot-seat game, settings.
+    /// Main menu: time control, game vs AI (colour, level), hot-seat game, online game (create / join by code), settings.
     /// Layout: UI/MainMenu.uxml; the time-control chips come from <see cref="TimeControl.Presets"/>.
     /// </summary>
     public sealed class MainMenuScreen : IScreen
@@ -20,6 +22,7 @@ namespace PawnStorm.Game
         // Chip groups over TimeControl.CustomBaseSeconds / CustomIncrements, and the chosen indices.
         readonly ToggleButtonGroup _customBase, _customIncrement;
         int _baseIndex, _incrementIndex;
+        readonly TextField _joinCode;
         int _selected = 3; // 10+0
         /// <summary>The time control kept when the custom-time window is cancelled.</summary>
         int _confirmed;
@@ -76,6 +79,16 @@ namespace PawnStorm.Game
 
             Ui.OnClick(Root, "play-ai", StartVsAi);
             Ui.OnClick(Root, "play-hotseat", StartHotSeat);
+            Ui.OnClick(Root, "online-host", HostOnline);
+            Ui.OnClick(Root, "online-join", JoinOnline);
+            _joinCode = Ui.Get<TextField>(Root, "join-code");
+            _joinCode.textEdition.placeholder = L.T("online.code_placeholder");
+            _joinCode.RegisterValueChangedCallback(e => _joinCode.SetValueWithoutNotify(e.newValue.ToUpperInvariant()));
+            _joinCode.RegisterCallback<KeyDownEvent>(e =>
+            {
+                if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter) JoinOnline();
+            });
+            OnlineService.Instance.Failed += OnOnlineFailed;
             Ui.OnClick(Root, "history", _app.ShowHistory);
             Ui.OnClick(Root, "how-to-play", _app.ShowWelcome);
             Ui.OnClick(Root, "settings", _app.ShowSettings);
@@ -147,8 +160,7 @@ namespace PawnStorm.Game
         void StartVsAi()
         {
             RememberTimeControl();
-            int color = Mathf.Clamp(_app.Settings.aiColor, 0, 2);
-            Side human = color == 2 ? (Random.value < 0.5f ? Side.White : Side.Black) : (Side)color;
+            Side human = ChosenColor();
             _app.StartGame(new GameConfig
             {
                 Mode = GameMode.VsAI,
@@ -157,6 +169,138 @@ namespace PawnStorm.Game
                 HumanSide = human,
                 AiLevel = Mathf.Clamp(_app.Settings.aiLevel, 1, 3),
             });
+        }
+
+        // ---- online ----
+
+        Side ChosenColor()
+        {
+            int color = Mathf.Clamp(_app.Settings.aiColor, 0, 2);
+            return color == 2 ? (UnityEngine.Random.value < 0.5f ? Side.White : Side.Black) : (Side)color;
+        }
+
+        void OnOnlineFailed(string key) => _dialogs.Toast(L.T(key), 6f);
+
+        /// <summary>
+        /// Opens an online game with the chosen time control and colour and shows its code (Copy / Share) until a guest
+        /// joins: then the game starts. Cancel (or Esc) closes the game again.
+        /// </summary>
+        async void HostOnline()
+        {
+            RememberTimeControl();
+            OnlineService net = OnlineService.Instance;
+            net.LocalName = _app.PlayerName;
+            TimeControl tc = SelectedTimeControl();
+            Side mine = ChosenColor();
+            var setup = new OnlineSetup
+            {
+                rules = _app.CreateRules(),
+                initialSeconds = tc.InitialSeconds,
+                incrementSeconds = tc.IncrementSeconds,
+                hostSide = (int)mine,
+            };
+
+            VisualElement content = Ui.El("online-wait");
+            var codeField = new TextField { isReadOnly = true };
+            codeField.AddToClassList("online-code");
+            content.Add(codeField);
+            VisualElement buttons = Ui.El("online-code-buttons", content);
+            Button copy = Ui.Btn(L.T("online.copy"), null, "btn", buttons);
+            Button share = WebShare.CanShare ? Ui.Btn(L.T("online.share"), null, "btn", buttons) : null;
+            Label status = Ui.Lbl(L.T("online.creating"), "online-status", content);
+            string code = null;
+            WebShare.Bind(copy, () => code ?? "", false, ShareDone);
+            if (share != null) WebShare.Bind(share, () => ShareText(code), true, ShareDone);
+            copy.SetEnabled(false);
+            share?.SetEnabled(false);
+
+            bool started = false;
+            var waiting = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
+            net.GuestArrived = guestName =>
+            {
+                string guest = guestName ?? L.T("player.opponent");
+                setup.whiteName = mine == Side.White ? _app.PlayerName : guest;
+                setup.blackName = mine == Side.Black ? _app.PlayerName : guest;
+                started = true;
+                waiting.Cancel();
+                _app.StartGame(GameConfig.ForOnline(setup, host: true));
+                return setup;
+            };
+            Task<int> dialog = _dialogs.Choice(L.T("online.host_title"), L.T("online.host_text", tc.IsUnlimited ? L.T("menu.no_clock") : tc.Name),
+                content, waiting.Token, L.T("action.cancel"));
+            // Cancel may come while the session is still being created: then it is closed at once (a late one too).
+            Task<string> creating = net.HostAsync();
+            if (await Task.WhenAny(dialog, creating) == creating)
+            {
+                if (creating.IsFaulted)
+                {
+                    Exception e = creating.Exception.GetBaseException();
+                    Debug.LogException(e);
+                    status.text = L.T("online.failed", e.Message);
+                }
+                else if (creating.Result != null)
+                {
+                    code = creating.Result;
+                    codeField.value = code;
+                    status.text = L.T("online.waiting_guest");
+                    copy.SetEnabled(true);
+                    share?.SetEnabled(true);
+                }
+                await dialog;
+            }
+            else _ = creating.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            if (!started)
+            {
+                net.GuestArrived = null;
+                _ = net.LeaveAsync();
+            }
+            waiting.Dispose();
+        }
+
+        void ShareDone(WebShare.Result result)
+        {
+            if (result == WebShare.Result.Copied) _dialogs.Toast(L.T("online.copied"));
+            else if (result == WebShare.Result.Failed) _dialogs.Toast(L.T("online.copy_failed"), 5f);
+        }
+
+        /// <summary>The invitation: code, plus the game's page when the build knows it.</summary>
+        string ShareText(string code)
+        {
+            string url = _app.Assets.playUrl;
+            return string.IsNullOrWhiteSpace(url) ? L.T("online.share_text", code) : L.T("online.share_text_url", code, url.Trim());
+        }
+
+        /// <summary>
+        /// Joins the game with the typed code. The game screen opens when the host's game arrives (AppRoot); until then a
+        /// "Connecting..." window can cancel.
+        /// </summary>
+        async void JoinOnline()
+        {
+            string code = _joinCode.value.Trim().ToUpperInvariant();
+            if (code.Length < 6)
+            {
+                _dialogs.Toast(L.T("online.code_too_short"));
+                return;
+            }
+            OnlineService net = OnlineService.Instance;
+            net.LocalName = _app.PlayerName;
+            var waiting = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
+            Task<int> dialog = _dialogs.Choice(L.T("online.join_title"), L.T("online.connecting", code), waiting.Token, L.T("action.cancel"));
+            Task join = net.JoinAsync(code);
+            if (await Task.WhenAny(dialog, join) == join)
+            {
+                if (join.IsFaulted)
+                {
+                    waiting.Cancel();
+                    Debug.LogWarning($"[Online] join failed: {join.Exception?.GetBaseException()}");
+                    _dialogs.Toast(L.T("online.join_failed", code), 6f);
+                }
+                await dialog; // closes when the game screen replaces the menu, or on Cancel
+            }
+            else _ = join.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted); // cancelled anyway: just observe it
+            // Cancelled by the player (not replaced by the game screen): leave the session.
+            if (!_life.IsCancellationRequested && !join.IsFaulted) _ = net.LeaveAsync();
+            waiting.Dispose();
         }
 
         static void Quit()
@@ -184,6 +328,7 @@ namespace PawnStorm.Game
 
         public void Dispose()
         {
+            OnlineService.Instance.Failed -= OnOnlineFailed;
             _life.Cancel();
             _life.Dispose();
         }

@@ -47,6 +47,7 @@ namespace PawnStorm.Game
             }
             _panel = GetComponent<PanelRenderer>();
             _panel.RegisterUIReloadCallback(OnUIReload);
+            OnlineService.Instance.SetupReceived += OnOnlineSetup;
             Sfx = GetComponent<Sfx>();
             StartCoroutine(Boot());
         }
@@ -82,6 +83,7 @@ namespace PawnStorm.Game
         void OnDisable()
         {
             if (_panel != null) _panel.UnregisterUIReloadCallback(OnUIReload);
+            OnlineService.Instance.SetupReceived -= OnOnlineSetup;
             StopAllCoroutines(); // boot or a language switch must not show a screen while disabled
             _screen?.Root.RemoveFromHierarchy(); // the panel may stay up; its buttons must not reach this AppRoot
             _root = null;
@@ -152,7 +154,31 @@ namespace PawnStorm.Game
             if (locale != null) LocalizationSettings.SelectedLocale = locale;
         }
 
-        public void ShowMainMenu() => Show(() => new MainMenuScreen(this));
+        public void ShowMainMenu()
+        {
+            // The menu is outside any online game: leave it (a host closes the session for both).
+            if (OnlineService.Instance.InSession) _ = OnlineService.Instance.LeaveAsync();
+            Show(() => new MainMenuScreen(this));
+        }
+
+        /// <summary>
+        /// Guest: the host sent the game, on joining or after a reconnect. A fresh game screen replays the host's log;
+        /// the old one (if any) only steps aside.
+        /// </summary>
+        void OnOnlineSetup(OnlineSetup setup)
+        {
+            if (_root == null) return;
+            if (_screen is GameScreen old) old.HandOver();
+            StartGame(GameConfig.ForOnline(setup, host: false));
+        }
+
+        /// <summary>This player's name for the opponent: the nickname from the settings, or the localized default.</summary>
+        public string PlayerName => string.IsNullOrWhiteSpace(Settings.nickname) ? L.T("player.default") : Settings.nickname.Trim();
+
+        void OnApplicationQuit()
+        {
+            if (OnlineService.Instance.InSession) _ = OnlineService.Instance.LeaveAsync();
+        }
 
         public void ShowWelcome() => Show(() => new WelcomeScreen(this));
 

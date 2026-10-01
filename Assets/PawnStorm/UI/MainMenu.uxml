@@ -2,7 +2,7 @@
     <Style src="PawnStorm.uss" />
     <!-- Main menu. Code (MainMenuScreen.cs) looks up: time-chips (filled from TimeControl.Presets), custom-tc (moved
          into the "Custom" chip's window), custom-minutes, custom-increment (chips filled by code), color-chips (3 buttons: white, black, random), level-chips (3 buttons),
-         play-ai, play-hotseat, history, how-to-play, settings, quit. -->
+         play-ai, play-hotseat, online-host, join-code, online-join, history, how-to-play, settings, quit. -->
     <ui:VisualElement class="app menu-screen">
         <ui:VisualElement class="menu-card">
             <ui:Label text="Chanchess" class="menu-title" />
@@ -34,7 +34,7 @@
                 <ui:ToggleButtonGroup name="custom-increment" class="chips" />
             </ui:VisualElement>
 
-            <ui:Label text="Vs AI: your colour and level" class="menu-section">
+            <ui:Label text="Your colour and AI level" class="menu-section">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.vs_ai_section" />
                 </Bindings>
@@ -75,6 +75,26 @@
                     <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.play_hotseat" />
                 </Bindings>
             </ui:Button>
+
+            <!-- Online: the host's game uses the time control and colour chosen above; the guest joins by the host's code. -->
+            <ui:Label text="Online" class="menu-section">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.online_section" />
+                </Bindings>
+            </ui:Label>
+            <ui:Button name="online-host" text="Create an online game" class="btn primary menu-btn">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.online_host" />
+                </Bindings>
+            </ui:Button>
+            <ui:VisualElement class="join-row">
+                <ui:TextField name="join-code" max-length="6" class="join-code" />
+                <ui:Button name="online-join" text="Join" class="btn primary join-btn">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.online_join" />
+                    </Bindings>
+                </ui:Button>
+            </ui:VisualElement>
             <ui:Button name="history" text="Game history" class="btn menu-btn">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="history.title" />

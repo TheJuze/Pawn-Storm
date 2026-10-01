@@ -37,11 +37,9 @@ namespace PawnStorm.Game
             {
                 ctx.Request.SetActor(ctx.Attacker);
                 f.Status.text = L.T("cards.pick_prompt", attacker);
-                foreach (var c in cards) c.AddToClassList("pickable");
-                var (committed, chosen) = await DuelUi.CommitOrWithdrawPick(ctx, f, t => DuelUi.WaitPick(cards, t));
+                var (committed, chosen) = await DuelUi.PickOrWithdraw(ctx, f, cards);
                 if (!committed) return DuelOutcome.Withdrawn;
                 pick = chosen;
-                foreach (var c in cards) c.RemoveFromClassList("pickable");
             }
             else
             {

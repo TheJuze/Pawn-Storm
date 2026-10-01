@@ -35,15 +35,28 @@ namespace PawnStorm.Game
         public DuelOdds Odds => Request.Odds;
         public Side Attacker => Request.AttackerSide;
         public Side Defender => Request.AttackerSide.Opponent();
-        public bool AttackerIsHuman => Request.AttackerKind == PlayerKind.Human;
-        public bool DefenderIsHuman => Request.DefenderKind == PlayerKind.Human;
+        /// <summary>A person makes the attacker's choices (here or on the other device); false = the AI, i.e. random.</summary>
+        public bool AttackerIsHuman => Request.AttackerKind != PlayerKind.AI;
+        /// <summary>A person makes the defender's choices (here or on the other device).</summary>
+        public bool DefenderIsHuman => Request.DefenderKind != PlayerKind.AI;
+        /// <summary>The side's choices are made on this device (its buttons are shown here).</summary>
+        public bool IsLocal(Side side) => (side == Attacker ? Request.AttackerKind : Request.DefenderKind) == PlayerKind.Human;
+        /// <summary>An online game is being replayed after a reconnect: no animation, no UI.</summary>
+        public bool FastForward => Request.Inputs != null && Request.Inputs.FastForward;
         /// <summary>Animation time multiplier: 1 = normal, 0 = instant (RuleSet.DuelAnimationSeconds relative to its default).</summary>
-        public float Speed => Request.AnimationSeconds / RuleSet.DefaultDuelAnimation;
-        /// <summary>Whose win / tie / lose the window shows: the human, or the attacker when both or neither are human.</summary>
-        public Side Me => !AttackerIsHuman && DefenderIsHuman ? Defender : Attacker;
+        public float Speed => FastForward ? 0f : Request.AnimationSeconds / RuleSet.DefaultDuelAnimation;
+        /// <summary>Whose win / tie / lose the window shows: this device's player, or the attacker when both or neither are here.</summary>
+        public Side Me => IsLocal(Attacker) ? Attacker : IsLocal(Defender) ? Defender : Attacker;
 
-        /// <summary>Only a human attacker may call the attack off, and only before committing.</summary>
-        public bool CanWithdraw => AttackerIsHuman;
+        /// <summary>Only an attacker playing on this device may call the attack off, and only before committing.</summary>
+        public bool CanWithdraw => IsLocal(Attacker);
+
+        /// <summary>
+        /// A person's decision: asked from this device's UI by <paramref name="chooseHere"/> when the side plays here,
+        /// otherwise received from the other device. Offline it is just <paramref name="chooseHere"/>.
+        /// </summary>
+        public Task<int> Decide(Side side, System.Func<CancellationToken, Task<int>> chooseHere, System.Func<int, bool> valid = null) =>
+            Request.Inputs != null ? Request.Inputs.Decide(side, chooseHere, valid, Cancellation) : chooseHere(Cancellation);
         /// <summary>Completes when the attacker asks to withdraw (button or Esc).</summary>
         public Task Withdrawn => _withdraw.Task;
         public void RequestWithdraw()
