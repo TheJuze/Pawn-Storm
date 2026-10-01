@@ -208,7 +208,7 @@ namespace PawnStorm.Game
                     o.whiteName, o.blackName, seed: (ulong)DateTime.Now.Ticks ^ (ulong)Environment.TickCount, catchUpSeq: c.OnlineHost ? 0 : o.logLength);
                 _online.Problem += Debug.LogError;
                 net.Failed += OnOnlineFailed;
-                if (c.OnlineHost) net.Game = _online;
+                net.Game = _online;
                 return _online;
             }
             if (c.Mode == GameMode.VsAI)
@@ -232,15 +232,25 @@ namespace PawnStorm.Game
         /// <summary>Online: this screen gives way to a fresh one for the same game (after a reconnect), so it must not end it.</summary>
         public void HandOver() => _handedOver = true;
 
-        /// <summary>"Opponent disconnected: waiting 0:45" while the other device is gone.</summary>
+        /// <summary>
+        /// Connection trouble over the board: this device offline ("reconnecting"), the host gone while this guest waits
+        /// for the game to come to it, or the opponent gone with the time left for them to come back.
+        /// </summary>
         void UpdateOnlineBanner()
         {
-            TimeSpan? away = _online.Phase == SessionPhase.GameOver ? null : _online.OpponentAway;
-            _onlineBanner.style.display = away.HasValue ? DisplayStyle.Flex : DisplayStyle.None;
-            if (!away.HasValue) return;
-            TimeSpan left = OnlineSession.Grace - away.Value;
-            if (left < TimeSpan.Zero) left = TimeSpan.Zero;
-            _onlineBanner.text = L.T("online.opponent_away", $"{(int)left.TotalMinutes}:{left.Seconds:00}");
+            bool over = _online.Phase == SessionPhase.GameOver;
+            TimeSpan? away = over ? null : _online.OpponentAway;
+            string text = null;
+            if (!over && !OnlineService.Instance.Online) text = L.T("online.self_offline");
+            else if (away.HasValue && !_online.IsHost) text = L.T("online.host_away");
+            else if (away.HasValue)
+            {
+                TimeSpan left = OnlineSession.Grace - away.Value;
+                if (left < TimeSpan.Zero) left = TimeSpan.Zero;
+                text = L.T("online.opponent_away", $"{(int)left.TotalMinutes}:{left.Seconds:00}");
+            }
+            _onlineBanner.style.display = text != null ? DisplayStyle.Flex : DisplayStyle.None;
+            if (text != null) _onlineBanner.text = text;
         }
 
         // ---- who acts from this device ----

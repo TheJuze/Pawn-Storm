@@ -16,6 +16,10 @@ namespace PawnStorm.Core
     /// <para>The guest applies the log head-first: a Move only when no move is in flight; Input / Applied go to the
     /// duel / move waiting for them; everything else at once (a GameOver or an accepted takeback cancels a duel in
     /// flight, as it did on the host). After handing over Applied the guest waits until the move is in its record.</para>
+    /// <para>Host migration: the guest keeps a copy of the log, so when the host is gone for good it can take over
+    /// (<see cref="PromoteToHost"/>): it finishes what the old host never confirmed and goes on as the host. The old
+    /// host comes back as a guest and replays the log. The host role does not need a local player in principle, which
+    /// is what a dedicated server would run.</para>
     /// </summary>
     public sealed class OnlineSession : GameSessionBase, IDuelInputs
     {
@@ -36,7 +40,7 @@ namespace PawnStorm.Core
         readonly List<NetEvent> _log = new List<NetEvent>();
         readonly Queue<NetEvent> _queue = new Queue<NetEvent>();
         readonly TaskCompletionSource<bool> _caughtUp = new TaskCompletionSource<bool>();
-        readonly int _catchUpSeq;
+        int _catchUpSeq;
 
         // The move being played: its log seq, duel seed and the next decision index.
         int _moveRef;
@@ -49,18 +53,24 @@ namespace PawnStorm.Core
         // Guest state.
         NetEvent _currentMove, _applied;
         TaskCompletionSource<NetEvent> _appliedWaiter;
-        bool _moveInFlight, _paused, _pumping, _moveSent;
+        bool _moveInFlight, _paused, _pumping, _moveSent, _promote;
+        /// <summary>This copy stepped down (the game moved to the other device): nothing is played or judged here any more.</summary>
+        bool _suspended;
         int _receivedSeq, _consumedSeq;
+        /// <summary>Guest: sent to the host and not yet back in the log; a promoted guest plays them itself.</summary>
+        Move? _sentMove;
+        NetEvent _sentInput;
 
         int _drawRef, _takebackRef;
         TimeSpan? _peerLostAt;
         bool _desynced;
 
-        public bool IsHost { get; }
+        /// <summary>This device runs the game (it created it, or took it over from a host that was gone).</summary>
+        public bool IsHost { get; private set; }
         public Side LocalSide { get; }
         Side Remote => LocalSide.Opponent();
 
-        /// <summary>The host's log so far (empty on the guest); a reconnecting guest gets all of it.</summary>
+        /// <summary>The game's log so far: written here by the host, a received copy on the guest. A (re)joining guest gets all of it.</summary>
         public IReadOnlyList<NetEvent> Log => _log;
 
         /// <summary>How long the opponent has been disconnected, or null while connected.</summary>
@@ -102,6 +112,19 @@ namespace PawnStorm.Core
             Invalidate();
         }
 
+        /// <summary>
+        /// The game moved to the other device while this one was away: this copy stops (no moves, no clock judgement,
+        /// duel cancelled) until a fresh copy arrives from the new host.
+        /// </summary>
+        public void Suspend()
+        {
+            _suspended = true;
+            Close();
+            RaiseChanged();
+        }
+
+        public bool Suspended => _suspended;
+
         /// <summary>The host's clocks now; sent to a guest after its catch-up batch.</summary>
         public NetEvent ClockNow() => new NetEvent { Kind = NetKind.Clock }.WithClock(Clock.Snapshot());
 
@@ -110,13 +133,15 @@ namespace PawnStorm.Core
         // ---- intents from this device ----
 
         public override bool CanMove(Side side) =>
-            base.CanMove(side) && (IsHost || (!_moveInFlight && !_moveSent && _queue.Count == 0));
+            !_suspended && base.CanMove(side) && (IsHost || (!_moveInFlight && !_moveSent && _queue.Count == 0));
 
         public override Task<bool> SubmitMove(Move move)
         {
+            if (_suspended) return Task.FromResult(false);
             if (IsHost) return base.SubmitMove(move);
             if (!CanMove(LocalSide) || !Match.IsLegal(move)) return Task.FromResult(false);
             _moveSent = true;
+            _sentMove = move;
             Send(new NetEvent { Kind = NetKind.Move }.WithMove(move));
             RaiseChanged();
             return Task.FromResult(true);
@@ -124,14 +149,14 @@ namespace PawnStorm.Core
 
         public override void OfferDraw(Side side)
         {
-            if (side != LocalSide) return;
+            if (side != LocalSide || _suspended) return;
             if (IsHost) HostOfferDraw(side);
             else if (CanOfferDraw(side)) Send(new NetEvent { Kind = NetKind.DrawOffer });
         }
 
         public override void RespondDraw(bool accept)
         {
-            if (PendingDrawOfferTo != LocalSide) return;
+            if (PendingDrawOfferTo != LocalSide || _suspended) return;
             if (IsHost) HostRespondDraw(accept);
             else
             {
@@ -143,14 +168,14 @@ namespace PawnStorm.Core
 
         public override void RequestTakeback(Side side)
         {
-            if (side != LocalSide) return;
+            if (side != LocalSide || _suspended) return;
             if (IsHost) HostRequestTakeback(side);
             else if (CanRequestTakeback(side)) Send(new NetEvent { Kind = NetKind.TakebackRequest });
         }
 
         public override void RespondTakeback(bool accept)
         {
-            if (PendingTakebackTo != LocalSide) return;
+            if (PendingTakebackTo != LocalSide || _suspended) return;
             if (IsHost) HostRespondTakeback(accept);
             else
             {
@@ -162,24 +187,28 @@ namespace PawnStorm.Core
 
         public override void Resign(Side side)
         {
-            if (side != LocalSide) return;
+            if (side != LocalSide || _suspended) return;
             if (IsHost) base.Resign(side);
             else if (Phase != SessionPhase.GameOver) Send(new NetEvent { Kind = NetKind.Resign });
         }
 
         public override void Abort()
         {
+            if (_suspended) return;
             if (IsHost) base.Abort();
             else if (CanAbort) Send(new NetEvent { Kind = NetKind.Abort });
         }
 
         public override void Tick()
         {
+            if (_suspended) return;
             base.Tick();
             if (Phase == SessionPhase.GameOver) return;
             if (_link.PeerConnected)
             {
+                if (!_peerLostAt.HasValue) return;
                 _peerLostAt = null;
+                RaiseChanged();
                 return;
             }
             if (!_peerLostAt.HasValue)
@@ -187,7 +216,10 @@ namespace PawnStorm.Core
                 _peerLostAt = _time.Now;
                 RaiseChanged();
             }
-            else if (_time.Now - _peerLostAt.Value >= Grace) Finish(GameStatus.Win(LocalSide, GameEndReason.OpponentLeft));
+            // Only the device that runs the game decides, and only while it is online itself: a guest waits for the
+            // host role to come to it, and a device whose own connection is down cannot tell who left.
+            else if (IsHost && _link.Online && _time.Now - _peerLostAt.Value >= Grace)
+                Finish(GameStatus.Win(LocalSide, GameEndReason.OpponentLeft));
         }
 
         void Send(NetEvent e)
@@ -348,7 +380,8 @@ namespace PawnStorm.Core
             if (a.HasClock) Clock.Restore(a.ClockSnapshot);
         }
 
-        protected override bool JudgesFlags => IsHost;
+        /// <summary>The host judges timeouts, but not while its own connection is down (the opponent's move may be on its way).</summary>
+        protected override bool JudgesFlags => IsHost && !_suspended && _link.Online;
 
         protected override void OnFinished(GameStatus status)
         {
@@ -396,6 +429,14 @@ namespace PawnStorm.Core
                         {
                             int v = await chooseHere(ct);
                             ct.ThrowIfCancellationRequested();
+                            if (IsHost && !pending.Tcs.Task.IsCompleted)
+                            {
+                                // Took over the game while this player was choosing: the choice goes into our own log.
+                                _pending = null;
+                                Append(new NetEvent { Kind = NetKind.Input, Side = (int)side, Ref = moveRef, Step = step, Value = v });
+                                return v;
+                            }
+                            _sentInput = new NetEvent { Kind = NetKind.Input, Side = (int)side, Ref = moveRef, Step = step, Value = v };
                             Send(new NetEvent { Kind = NetKind.Input, Ref = moveRef, Step = step, Value = v });
                         }
                     }
@@ -426,6 +467,7 @@ namespace PawnStorm.Core
                     return;
                 }
                 _receivedSeq = e.Seq;
+                _log.Add(e); // kept: this device may have to take the game over
             }
             else if (e.Kind != NetKind.Clock) return;
             _queue.Enqueue(e);
@@ -444,6 +486,7 @@ namespace PawnStorm.Core
             {
                 _pumping = false;
             }
+            TryPromote();
         }
 
         /// <summary>Applies the head of the queue if it can be applied now; false = wait.</summary>
@@ -455,6 +498,7 @@ namespace PawnStorm.Core
                 case NetKind.Move:
                     if (_moveInFlight) return false;
                     Consume();
+                    ForgetSentMove(); // ours or not, the move this player sent is settled by it
                     if (Phase == SessionPhase.GameOver) return true;
                     if (Phase != SessionPhase.AwaitingMove || Match.Position.SideToMove != (Side)e.Side || !Match.IsLegal(e.Move))
                     {
@@ -514,6 +558,7 @@ namespace PawnStorm.Core
 
                 case NetKind.TakebackAnswer:
                     Consume();
+                    if (e.Value == 1) ForgetSentMove();
                     PendingTakebackTo = (Side)e.Side;
                     base.RespondTakeback(e.Value == 1);
                     if (e.HasClock) Clock.Restore(e.ClockSnapshot);
@@ -522,6 +567,7 @@ namespace PawnStorm.Core
 
                 case NetKind.GameOver:
                     Consume();
+                    ForgetSentMove();
                     if (e.HasClock) Clock.Restore(e.ClockSnapshot);
                     Finish(new GameStatus((GameResult)e.Result, (GameEndReason)e.Reason, false));
                     if (!Match.Status.IsOver) RaiseChanged();
@@ -544,8 +590,13 @@ namespace PawnStorm.Core
             NetEvent e = _queue.Dequeue();
             if (e.Seq <= 0) return;
             _consumedSeq = e.Seq;
-            _moveSent = false;
             if (_consumedSeq >= _catchUpSeq) _caughtUp.TrySetResult(true);
+        }
+
+        void ForgetSentMove()
+        {
+            _moveSent = false;
+            _sentMove = null;
         }
 
         async void RunMove(Move move)
@@ -559,6 +610,51 @@ namespace PawnStorm.Core
                 _currentMove = null;
                 Pump();
             }
+        }
+
+        // ---- host migration ----
+
+        /// <summary>
+        /// Guest: the host is gone for good and this device now runs the game. The rest of the received log is played
+        /// first; then whatever the old host never confirmed is decided here: the move in flight is written down, a
+        /// decision this player already sent is logged, a move this player sent is played. The old host may come back as
+        /// a guest (it replays the log); if it does not, the usual grace ends the game in this player's favour.
+        /// </summary>
+        public void PromoteToHost()
+        {
+            if (IsHost) return;
+            _promote = true;
+            TryPromote();
+        }
+
+        void TryPromote()
+        {
+            if (!_promote || _queue.Count > 0 || _paused) return;
+            _promote = false;
+            IsHost = true;
+            _catchUpSeq = 0; // what never arrived is not part of the game any more
+            _caughtUp.TrySetResult(true);
+
+            TaskCompletionSource<NetEvent> applied = _appliedWaiter;
+            _appliedWaiter = null;
+            applied?.TrySetResult(null); // ConfirmMove goes on; OnMoveApplied now logs Applied as the host
+
+            PendingInput p = _pending;
+            NetEvent sent = _sentInput;
+            _sentInput = null;
+            if (p != null && sent != null && p.Side == LocalSide && sent.Ref == p.Ref && sent.Step == p.Step)
+            {
+                _pending = null;
+                Append(new NetEvent { Kind = NetKind.Input, Side = sent.Side, Ref = sent.Ref, Step = sent.Step, Value = sent.Value });
+                p.Tcs.TrySetResult(sent.Value);
+            }
+
+            Move? move = _sentMove;
+            _sentMove = null;
+            _moveSent = false;
+            if (move.HasValue && !_moveInFlight && Phase == SessionPhase.AwaitingMove && Match.Position.SideToMove == LocalSide && Match.IsLegal(move.Value))
+                Observe(PlayMove(move.Value));
+            RaiseChanged();
         }
 
         void Desync(string what)

@@ -14,9 +14,12 @@ namespace PawnStorm.Core.Tests
         readonly Queue<NetEvent> _out = new Queue<NetEvent>();
         public TestLink Other;
         public bool Connected = true;
+        /// <summary>This device's own connection (false = it is the one offline).</summary>
+        public bool SelfOnline = true;
         public int Sent;
 
         public bool PeerConnected => Connected;
+        public bool Online => SelfOnline;
         public event Action<NetEvent> Received;
 
         public void Send(NetEvent e)
@@ -24,6 +27,9 @@ namespace PawnStorm.Core.Tests
             Sent++;
             if (Connected) _out.Enqueue(JsonUtility.FromJson<NetEvent>(JsonUtility.ToJson(e))); // the wire format
         }
+
+        /// <summary>Loses everything still in flight (the sending device went down).</summary>
+        public void Drop() => _out.Clear();
 
         public bool Flush()
         {
@@ -443,6 +449,153 @@ namespace PawnStorm.Core.Tests
             p.Host.Tick();
             Assert.AreEqual(GameEndReason.OpponentLeft, p.Host.Match.Status.Reason);
             Assert.AreEqual(GameResult.WhiteWins, p.Host.Match.Status.Result);
+        }
+
+        [Test]
+        public void GuestNeverDeclares_HostRunsTheGame()
+        {
+            var p = New();
+            Play(p, p.Host, "e2e4");
+            p.GuestLink.Connected = false;
+            p.Guest.Tick();
+            p.GuestTime.AdvanceSeconds(90);
+            p.Guest.Tick();
+            Assert.AreNotEqual(SessionPhase.GameOver, p.Guest.Phase, "a guest waits for the host role, it does not win");
+            Assert.AreEqual(TimeSpan.FromSeconds(90), p.Guest.OpponentAway);
+        }
+
+        [Test]
+        public void HostOffline_DoesNotDeclare()
+        {
+            var p = New();
+            Play(p, p.Host, "e2e4");
+            p.HostLink.Connected = false;
+            p.HostLink.SelfOnline = false;
+            p.Host.Tick();
+            p.HostTime.AdvanceSeconds(90);
+            p.Host.Tick();
+            Assert.AreNotEqual(SessionPhase.GameOver, p.Host.Phase, "its own connection is down: it cannot tell who left");
+        }
+
+        /// <summary>The host vanishes (nothing more gets through); the guest takes over; the old host comes back as a guest.</summary>
+        static OnlineSession HostVanishes_GuestTakesOver(Pair p)
+        {
+            p.HostLink.Drop();
+            p.HostLink.Connected = p.GuestLink.Connected = false;
+            p.Guest.PromoteToHost();
+            Assert.IsTrue(p.Guest.IsHost);
+            return p.Guest;
+        }
+
+        /// <summary>The old host joins the new host as a fresh guest and replays its log.</summary>
+        static void OldHostReturns(Pair p, OnlineSession newHost, OnlineFakeDuels duels = null)
+        {
+            Side side = newHost.LocalSide.Opponent();
+            var link = new TestLink { Other = p.GuestLink };
+            p.GuestLink.Other = link;
+            p.GuestLink.Connected = link.Connected = true;
+            var back = new OnlineSession(new RuleSet(), TimeControl.Minutes(5, 2), new ManualTimeSource(), duels ?? new OnlineFakeDuels(), null, link,
+                false, side, "W", "B", catchUpSeq: newHost.Log.Count, start: newHost.Record.PositionAfter(-1));
+            back.Problem += m => Assert.Fail("old host: " + m);
+            back.Start();
+            foreach (NetEvent e in newHost.Log) p.GuestLink.Send(e.Clone());
+            p.GuestLink.Send(newHost.ClockNow());
+            p.Host = newHost;
+            p.HostLink = p.GuestLink;
+            p.Guest = back;
+            p.GuestLink = link;
+            p.Settle();
+        }
+
+        [Test]
+        public void HostGone_GuestTakesOver_OldHostRejoinsAndPlaysOn()
+        {
+            var p = New();
+            Play(p, p.Host, "e2e4");
+            Play(p, p.Guest, "e7e5");
+            Play(p, p.Host, "g1f3");
+            OnlineSession host = HostVanishes_GuestTakesOver(p);
+            Play(p, host, "b8c6"); // the new host (Black) moves on its own
+            OldHostReturns(p, host);
+            p.AssertInSync();
+            Assert.AreEqual(4, p.Guest.Record.Turns.Count);
+            Play(p, p.Guest, "f1b5"); // the old host, now a guest, plays White through the new host
+            p.AssertInSync();
+            Assert.AreEqual(5, p.Host.Record.Turns.Count);
+        }
+
+        [Test]
+        public void HostGone_BeforeApplied_NewHostFinishesTheMove()
+        {
+            var p = New(KnightPawn);
+            var waiting = new TaskCompletionSource<int>();
+            p.GuestDuels.Choose = (side, step) => waiting.Task;
+            Begin(p, p.Host, M(p.Host, "e3d5"));
+            OnlineSession host = HostVanishes_GuestTakesOver(p);
+            Assert.AreEqual(SessionPhase.Dueling, host.Phase, "still choosing the defence");
+            waiting.SetResult(2); // the pick now goes into the new host's own log
+            Assert.AreEqual(1, host.Record.Turns.Count, "the capture is written down without the old host");
+            Assert.AreEqual(NetKind.Applied, host.Log[host.Log.Count - 1].Kind);
+            OldHostReturns(p, host);
+            p.AssertInSync();
+        }
+
+        [Test]
+        public void HostGone_AfterGuestPicked_ThePickCounts()
+        {
+            var p = New(KnightPawn);
+            Begin(p, p.Host, M(p.Host, "e3d5")); // reference: the same capture with nobody vanishing
+            var q = New(KnightPawn);
+            var hold = new TaskCompletionSource<bool>();
+            q.HostDuels.Gate = hold.Task;
+            Assert.IsFalse(q.Host.SubmitMove(M(q.Host, "e3d5")).IsFaulted);
+            q.HostLink.Flush();          // Move + the host's attack decision reach the guest
+            q.GuestLink.Drop();          // the guest's pick is lost with the host
+            q.HostLink.Drop();
+            OnlineSession host = HostVanishes_GuestTakesOver(q);
+            Assert.AreEqual(1, host.Record.Turns.Count);
+            Assert.AreEqual(p.Host.LastDuel.Turn.Verdict, host.LastDuel.Turn.Verdict, "same seed, same pick, same verdict");
+        }
+
+        [Test]
+        public void HostGone_GuestMoveInFlight_IsPlayed()
+        {
+            var p = New(hostSide: Side.Black);
+            Assert.IsTrue(p.Guest.SubmitMove(M(p.Guest, "d2d4")).Result);
+            p.GuestLink.Drop(); // the move never reached the host
+            OnlineSession host = HostVanishes_GuestTakesOver(p);
+            Assert.AreEqual(1, host.Record.Turns.Count);
+            Assert.AreEqual(NetKind.Move, host.Log[0].Kind);
+        }
+
+        [Test]
+        public void GuestMoveSent_UnrelatedEventFirst_MoveStillPlayedOnTakeover()
+        {
+            var p = New(hostSide: Side.Black);
+            Play(p, p.Guest, "e2e4");
+            Play(p, p.Host, "e7e5");
+            p.Host.OfferDraw(Side.Black);
+            Assert.IsTrue(p.Guest.SubmitMove(M(p.Guest, "d2d4")).Result); // sent before the offer arrives
+            p.GuestLink.Drop();                                              // …and lost with the host
+            p.HostLink.Flush();                                              // the offer still gets through
+            Assert.AreEqual(Side.White, p.Guest.PendingDrawOfferTo);
+            OnlineSession host = HostVanishes_GuestTakesOver(p);
+            Assert.AreEqual(3, host.Record.Turns.Count, "the unrelated offer did not make the guest forget its move");
+        }
+
+        [Test]
+        public void SuspendedCopy_PlaysAndJudgesNothing()
+        {
+            var p = New(tc: TimeControl.Minutes(1));
+            Play(p, p.Host, "e2e4");
+            Play(p, p.Guest, "e7e5");
+            p.Host.Suspend();
+            Assert.IsFalse(p.Host.CanMove(Side.White));
+            Assert.IsFalse(p.Host.SubmitMove(M(p.Host, "g1f3")).Result);
+            p.HostLink.Connected = false;
+            p.HostTime.AdvanceSeconds(300);
+            p.Host.Tick();
+            Assert.AreNotEqual(SessionPhase.GameOver, p.Host.Phase, "no timeout, no opponent-left win from a copy that stepped down");
         }
 
         [Test]

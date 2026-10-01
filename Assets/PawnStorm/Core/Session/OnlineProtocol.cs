@@ -90,5 +90,10 @@ namespace PawnStorm.Core
         event Action<NetEvent> Received;
         /// <summary>The other device is connected right now.</summary>
         bool PeerConnected { get; }
+        /// <summary>
+        /// This device reaches the online service. False while its own connection is down: then it cannot tell whether
+        /// the opponent left, so it must not judge that.
+        /// </summary>
+        bool Online { get; }
     }
 }
