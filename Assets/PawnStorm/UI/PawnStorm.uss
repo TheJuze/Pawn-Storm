@@ -110,7 +110,11 @@
     align-items: center; justify-content: center;
 }
 .welcome-piece { width: 40px; height: 40px; -unity-background-scale-mode: scale-to-fit; }
-.welcome-glyph { font-size: 26px; color: #e5c07b; -unity-text-align: middle-center; }
+/* The glyph fills the circle with no label margins/padding, so it sits in the middle. */
+.welcome-glyph {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0; margin: 0; padding: 0;
+    font-size: 26px; color: #e5c07b; -unity-text-align: middle-center;
+}
 .welcome-text { flex-grow: 1; flex-shrink: 1; white-space: normal; font-size: 18px; color: var(--text-strong); }
 .welcome-card .menu-btn { margin-top: 20px; }
 

@@ -5,7 +5,7 @@ namespace PawnStorm.Game
 {
     /// <summary>
     /// First-launch intro: the core mechanics in four short points. Also opened from the main menu.
-    /// Layout: UI/Welcome.uxml; only the rule-dependent failure point is filled here.
+    /// Layout: UI/Welcome.uxml; the knight icon and the rule-dependent failure point are filled here.
     /// </summary>
     public sealed class WelcomeScreen : IScreen
     {
@@ -14,6 +14,9 @@ namespace PawnStorm.Game
         public WelcomeScreen(AppRoot app)
         {
             Root = Ui.Layout(app.Assets.welcomeScreen);
+            // "Regular chess" point: a white knight in its circle.
+            VisualElement piece = Root.Q(className: "welcome-piece");
+            if (piece != null) piece.style.backgroundImage = app.Assets.Piece(PieceType.Knight, Side.White);
             Ui.Get<Label>(Root, "fail-text").text = FailText(app.CreateRules());
             Ui.OnClick(Root, "start", () =>
             {
