@@ -2,7 +2,7 @@
     <Style src="PawnStorm.uss" />
     <!-- Main menu. Code (MainMenuScreen.cs) looks up: time-chips (filled from TimeControl.Presets), custom-tc (moved
          into the "Custom" chip's window), custom-minutes, custom-increment (chips filled by code), color-chips (3 buttons: white, black, random), level-chips (3 buttons),
-         play-ai, play-hotseat, history, how-to-play, settings, quit. -->
+         play-ai, play-hotseat, play-online, history, how-to-play, settings, quit. -->
     <ui:VisualElement class="app menu-screen">
         <ui:VisualElement class="menu-card">
             <ui:Label text="Chanchess" class="menu-title" />
@@ -34,7 +34,7 @@
                 <ui:ToggleButtonGroup name="custom-increment" class="chips" />
             </ui:VisualElement>
 
-            <ui:Label text="Vs AI: your colour and level" class="menu-section">
+            <ui:Label text="Your colour and AI level" class="menu-section">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.vs_ai_section" />
                 </Bindings>
@@ -73,6 +73,13 @@
             <ui:Button name="play-hotseat" text="Two players, one device" class="btn primary menu-btn">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.play_hotseat" />
+                </Bindings>
+            </ui:Button>
+
+            <!-- Online: a window to create a game (time control and colour from above) or join one by code. -->
+            <ui:Button name="play-online" text="Play online" class="btn online menu-btn">
+                <Bindings>
+                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.play_online" />
                 </Bindings>
             </ui:Button>
             <ui:Button name="history" text="Game history" class="btn menu-btn">

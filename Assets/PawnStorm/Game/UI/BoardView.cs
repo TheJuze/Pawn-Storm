@@ -239,7 +239,7 @@ namespace PawnStorm.Game
             }
         }
 
-        static readonly string[] HighlightClasses = { "selected", "target", "target-capture", "target-blocked", "target-risky", "last-move", "in-check", "hovered", "no-moves", "inspected" };
+        static readonly string[] HighlightClasses = { "selected", "target", "target-capture", "target-blocked", "target-risky", "last-move", "in-check", "hovered", "no-moves", "inspected", "ghost", "ghost-capture" };
 
         public void ClearHighlights()
         {
@@ -442,6 +442,8 @@ namespace PawnStorm.Game
         readonly Label _clock;
         readonly VisualElement _captured;
         readonly Label _advantage;
+        readonly VisualElement _reaction;
+        int _reactionId;
         /// <summary>The "+N" material label (the screen hangs its explanation tooltip on it).</summary>
         public Label Advantage => _advantage;
         string _capturedKey = "";
@@ -453,6 +455,9 @@ namespace PawnStorm.Game
             VisualElement top = Ui.El("player-top", this);
             _dot = Ui.El("status-dot", top);
             _name = Ui.Lbl("", "player-name", top);
+            _reaction = Ui.El("panel-reaction", top);
+            _reaction.pickingMode = PickingMode.Ignore;
+            Ui.El("player-spacer", top);
             _clock = Ui.Lbl("", "clock", top);
             VisualElement bottom = Ui.El("player-bottom", this);
             _captured = Ui.El("captured", bottom);
@@ -461,10 +466,38 @@ namespace PawnStorm.Game
 
         public void SetPlayer(string name, bool active, bool thinking)
         {
+            // Another player in this panel (the board was flipped): a reaction in flight belonged to the previous one.
+            if (_name.text != name && _reaction.childCount > 0)
+            {
+                _reactionId++;
+                _reaction.RemoveFromClassList("shown");
+                _reaction.RemoveFromClassList("leaving");
+                _reaction.Clear();
+            }
             _name.text = name;
             _dot.EnableInClassList("active", active);
             _dot.EnableInClassList("thinking", thinking);
             EnableInClassList("active", active);
+        }
+
+        /// <summary>The player's reaction beside their name for a moment (a newer one replaces it).</summary>
+        public void ShowReaction(Reaction reaction)
+        {
+            int id = ++_reactionId;
+            _reaction.Clear();
+            _reaction.RemoveFromClassList("shown");
+            _reaction.RemoveFromClassList("leaving");
+            _reaction.Add(new ReactionFace(reaction, "reaction-face panel-reaction-face"));
+            // In: slides into place; after a while: drifts aside and fades (USS transitions); then back to the start pose.
+            _reaction.schedule.Execute(() => { if (id == _reactionId) _reaction.AddToClassList("shown"); }).ExecuteLater(20);
+            _reaction.schedule.Execute(() => { if (id == _reactionId) _reaction.AddToClassList("leaving"); }).ExecuteLater(2200);
+            _reaction.schedule.Execute(() =>
+            {
+                if (id != _reactionId) return;
+                _reaction.RemoveFromClassList("shown");
+                _reaction.RemoveFromClassList("leaving");
+                _reaction.Clear();
+            }).ExecuteLater(3100);
         }
 
         public void SetClock(string text, bool running, bool low, bool visible)

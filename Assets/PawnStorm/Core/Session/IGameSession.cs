@@ -36,6 +36,8 @@ namespace PawnStorm.Core
         public PlayerKind AttackerKind;
         public PlayerKind DefenderKind;
         public IRandom Random;
+        /// <summary>Where human decisions come from in an online game; null = this device's UI.</summary>
+        public IDuelInputs Inputs;
         /// <summary>RuleSet.DuelAnimationSeconds: length of the main duel animation, 0 = instant.</summary>
         public float AnimationSeconds = RuleSet.DefaultDuelAnimation;
         /// <summary>RuleSet.DuelAutoStart: a human attacker's duel starts without waiting for the button.</summary>
@@ -49,6 +51,22 @@ namespace PawnStorm.Core
         public DuelTrace Trace = new DuelTrace();
         /// <summary>The mini-game reports whose choice it is waiting for (null = nobody); drives ClockDuringDuel.ActorPays.</summary>
         public Action<Side?> SetActor;
+    }
+
+    /// <summary>
+    /// Source of the human decisions inside a duel (start, card, cell, hiding spots, defender promotion) when they may
+    /// come from another device. Every decision of a duel goes through <see cref="Decide"/> in the same order on both devices.
+    /// </summary>
+    public interface IDuelInputs
+    {
+        /// <summary>
+        /// The value <paramref name="side"/> chose. For a side played on this device <paramref name="chooseHere"/> asks the UI;
+        /// for the remote side it is never called. <paramref name="valid"/> rejects values a remote device must not send.
+        /// </summary>
+        Task<int> Decide(Side side, Func<CancellationToken, Task<int>> chooseHere, Func<int, bool> valid, CancellationToken ct);
+
+        /// <summary>True while the game is replayed after a reconnect: duels run without animation or UI.</summary>
+        bool FastForward { get; }
     }
 
     /// <summary>

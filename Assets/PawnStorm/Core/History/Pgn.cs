@@ -7,7 +7,7 @@ using System.Text;
 namespace PawnStorm.Core
 {
     /// <summary>How a game was played (the local game history shows it; PGN tag PS_Mode).</summary>
-    public enum SessionMode { HotSeat = 0, VsAI = 1 }
+    public enum SessionMode { HotSeat = 0, VsAI = 1, Online = 2 }
 
     public sealed class PgnInfo
     {
@@ -166,6 +166,7 @@ namespace PawnStorm.Core
             GameEndReason.Timeout => "time forfeit",
             GameEndReason.TimeoutVsLoneKing => "time forfeit",
             GameEndReason.Aborted => "abandoned",
+            GameEndReason.OpponentLeft => "abandoned",
             _ => "normal"
         };
 

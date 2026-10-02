@@ -23,6 +23,9 @@ namespace PawnStorm.Game
         public VisualTreeAsset historyScreen;
         public RulesConfig rules;
         public MiniGameRegistry miniGames;
+        [Header("Online")]
+        [Tooltip("Page where the game is published (play.unity.com...); goes into the Share text. Empty = the code only.")]
+        public string playUrl = "";
 
         public Texture2D Piece(PieceType type, Side side)
         {

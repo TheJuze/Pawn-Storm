@@ -16,6 +16,8 @@ namespace PawnStorm.Core
         Resignation,
         DrawAgreement,
         Aborted,
+        /// <summary>Online: the opponent lost the connection and did not come back in time.</summary>
+        OpponentLeft,
     }
 
     public readonly struct GameStatus

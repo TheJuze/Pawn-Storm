@@ -44,6 +44,13 @@ namespace PawnStorm.Game
 
             GameObject instance = Object.Instantiate(prefab, _parent);
             VisualElement layer = Ui.El("minigame-layer", _overlay);
+            if (request.Inputs != null)
+            {
+                // Online catch-up after a reconnect replays duels unseen; the layer appears once the replay reaches the present.
+                void ShowIfLive() => layer.style.display = request.Inputs.FastForward ? DisplayStyle.None : DisplayStyle.Flex;
+                ShowIfLive();
+                layer.schedule.Execute(ShowIfLive).Every(50);
+            }
             var ctx = new DuelContext { Request = request, Root = layer, Assets = _assets, Dialogs = _dialogs, Cancellation = ct };
             _current = ctx;
             try

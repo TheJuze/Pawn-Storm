@@ -89,7 +89,7 @@ namespace PawnStorm.Core
         public virtual bool CanMove(Side side) =>
             Phase == SessionPhase.AwaitingMove && Match.Position.SideToMove == side && IsHuman(side);
 
-        public Task<bool> SubmitMove(Move move)
+        public virtual Task<bool> SubmitMove(Move move)
         {
             Side side = Match.Position.SideToMove;
             if (!CanMove(side) || !Match.IsLegal(move)) return Task.FromResult(false);
@@ -104,6 +104,7 @@ namespace PawnStorm.Core
         protected async Task<bool> PlayMove(Move move)
         {
             if (Phase == SessionPhase.GameOver || FlagFell() || !Match.IsLegal(move)) return false;
+            OnMoveStarted(move);
             int version = _version;
             CancellationToken ct = _cts.Token;
             Side mover = Match.Position.SideToMove;
@@ -130,7 +131,8 @@ namespace PawnStorm.Core
                 else
                 {
                     var key = (Match.Position.Hash, move.From, move.To);
-                    if (!_withdrawn.TryGetValue(key, out IDuelResolver resolver)) resolver = DuelResolvers.Pick(Rules, _resolvers, Random);
+                    IRandom duelRandom = DuelRandom();
+                    if (!_withdrawn.TryGetValue(key, out IDuelResolver resolver)) resolver = DuelResolvers.Pick(Rules, _resolvers, duelRandom);
                     DuelOdds odds = resolver.Odds(breakdown);
                     chance = odds.Success;
                     drawChance = odds.Draw;
@@ -145,7 +147,8 @@ namespace PawnStorm.Core
                         Odds = odds,
                         AttackerKind = Player(mover).Kind,
                         DefenderKind = Player(mover.Opponent()).Kind,
-                        Random = Random,
+                        Random = duelRandom,
+                        Inputs = DuelInputs,
                         AnimationSeconds = Rules.DuelAnimationSeconds,
                         AutoStart = Rules.DuelAutoStart,
                         AutoStartPause = Rules.DuelAutoStartPause,
@@ -184,9 +187,7 @@ namespace PawnStorm.Core
                             Side owner = mover.Opponent();
                             Clock.Pause(); // spec: clocks stand while the owner picks
                             SetPhase(SessionPhase.AwaitingPromotion);
-                            defenderPromotion = IsHuman(owner)
-                                ? await Duels.ChooseDefenderPromotionAsync(owner, move.From, ct)
-                                : PieceType.Queen;
+                            defenderPromotion = await ChooseDefenderPromotion(owner, move.From, ct);
                             if (IsStale(version)) return false;
                         }
                     }
@@ -199,6 +200,15 @@ namespace PawnStorm.Core
                         if (_activeDuel == duelId) _activeDuel = 0;
                     }
                 }
+            }
+
+            try
+            {
+                if (!await ConfirmMove(move, verdict, ct) || IsStale(version)) return false;
+            }
+            catch (OperationCanceledException)
+            {
+                return false;
             }
 
             _withdrawn.Clear(); // keys hold the position hash, so only this position's withdrawals matter
@@ -217,6 +227,7 @@ namespace PawnStorm.Core
 
             if (Match.Status.IsOver) EnterGameOver();
             else SetPhase(SessionPhase.AwaitingMove, notify: false);
+            OnMoveApplied(ply);
             RaiseChanged();
             if (!Match.Status.IsOver) OnPositionReady();
             return true;
@@ -241,13 +252,40 @@ namespace PawnStorm.Core
         /// <summary>Hook for subclasses: called when a new position awaits a move (AI starts thinking here).</summary>
         protected virtual void OnPositionReady() { }
 
+        // ---- hooks for online play (defaults keep a local game unchanged) ----
+
+        /// <summary>A legal move passed PlayMove's checks and is about to be played (duel included).</summary>
+        protected virtual void OnMoveStarted(Move move) { }
+
+        /// <summary>Randomness for the duel of the move being played: picks the mini-game and feeds it.</summary>
+        protected virtual IRandom DuelRandom() => Random;
+
+        /// <summary>Where a duel's human decisions come from; null = this device's UI only.</summary>
+        protected virtual IDuelInputs DuelInputs => null;
+
+        /// <summary>Last say before the move (with its duel result) is written to the record; false drops it.</summary>
+        protected virtual Task<bool> ConfirmMove(Move move, DuelVerdict verdict, CancellationToken ct) => Task.FromResult(true);
+
+        /// <summary>The move is in the record, clocks and phase are updated; called before <see cref="Changed"/>.</summary>
+        protected virtual void OnMoveApplied(PlyRecord ply) { }
+
+        /// <summary>A failed attack promotes the defender's pawn: the owner's choice (an AI takes a queen).</summary>
+        protected virtual Task<PieceType> ChooseDefenderPromotion(Side owner, int square, CancellationToken ct) =>
+            IsHuman(owner) ? Duels.ChooseDefenderPromotionAsync(owner, square, ct) : Task.FromResult(PieceType.Queen);
+
+        /// <summary>False when another device decides timeouts (an online guest): a flag here never ends the game.</summary>
+        protected virtual bool JudgesFlags => true;
+
+        /// <summary>The game was ended by <see cref="Finish"/> (not by a move on the board).</summary>
+        protected virtual void OnFinished(GameStatus status) { }
+
         // ---- draw offers ----
 
         public virtual bool CanOfferDraw(Side side) =>
             Phase != SessionPhase.GameOver && PendingDrawOfferTo == null
             && PlyCount - _lastDrawOfferPly[(int)side] >= DrawOfferCooldownPlies;
 
-        public void OfferDraw(Side side)
+        public virtual void OfferDraw(Side side)
         {
             if (!CanOfferDraw(side)) return;
             _lastDrawOfferPly[(int)side] = PlyCount;
@@ -261,7 +299,7 @@ namespace PawnStorm.Core
             RaiseChanged();
         }
 
-        public void RespondDraw(bool accept)
+        public virtual void RespondDraw(bool accept)
         {
             if (PendingDrawOfferTo == null || FlagFell()) return; // a fallen flag outranks the agreement
             PendingDrawOfferTo = null;
@@ -289,7 +327,7 @@ namespace PawnStorm.Core
             return n > 0 && Record.CanTakeBack(n, Rules.TakebackDuelPolicy);
         }
 
-        public void RequestTakeback(Side side)
+        public virtual void RequestTakeback(Side side)
         {
             if (!CanRequestTakeback(side)) return;
             HandleTakebackRequest(side);
@@ -303,7 +341,7 @@ namespace PawnStorm.Core
             RaiseChanged();
         }
 
-        public void RespondTakeback(bool accept)
+        public virtual void RespondTakeback(bool accept)
         {
             if (PendingTakebackTo == null || FlagFell()) return; // a fallen flag cannot be undone
             PendingTakebackTo = null;
@@ -343,22 +381,23 @@ namespace PawnStorm.Core
 
         public bool CanAbort => Phase != SessionPhase.GameOver && !Record.BothSidesMoved;
 
-        public void Abort()
+        public virtual void Abort()
         {
             if (!FlagFell() && CanAbort) Finish(GameStatus.Draw(GameEndReason.Aborted));
         }
 
-        public void Resign(Side side)
+        public virtual void Resign(Side side)
         {
             if (!FlagFell()) Finish(GameStatus.Win(side.Opponent(), GameEndReason.Resignation));
         }
 
-        public void Tick() => FlagFell();
+        public virtual void Tick() => FlagFell();
 
         /// <summary>Ends the game if a clock has run out (judged on the current, unchanged position). True if the game is over.</summary>
         protected bool FlagFell()
         {
             if (Phase == SessionPhase.GameOver) return true;
+            if (!JudgesFlags) return false;
             Side? flagged = Clock.Flagged;
             if (!flagged.HasValue) return false;
             Finish(ChessClock.TimeoutStatus(Match.Position, flagged.Value));
@@ -370,6 +409,7 @@ namespace PawnStorm.Core
             if (Phase == SessionPhase.GameOver) return;
             Record.Finish(status);
             EnterGameOver();
+            OnFinished(status);
             RaiseChanged();
         }
 

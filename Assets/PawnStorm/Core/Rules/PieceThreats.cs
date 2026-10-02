@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace PawnStorm.Core
 {
     /// <summary>
-    /// Captures any piece could make, whoever's turn it is: for inspecting enemy pieces (and your own while the
+    /// Moves and captures any piece could make, whoever's turn it is: for inspecting enemy pieces (and your own while the
     /// opponent thinks). A piece whose side is not to move is looked at in a copy of the position where it is.
     /// </summary>
     public static class PieceThreats
@@ -12,7 +12,14 @@ namespace PawnStorm.Core
         /// Legal captures of the piece on <paramref name="from"/> into <paramref name="legal"/>, forbidden ones into
         /// <paramref name="blocked"/>. <paramref name="asMover"/> is the position they are valid in (for duel previews).
         /// </summary>
-        public static void Captures(Match match, int from, List<Move> legal, List<Move> blocked, out Position asMover)
+        public static void Captures(Match match, int from, List<Move> legal, List<Move> blocked, out Position asMover) =>
+            Collect(match, from, legal, blocked, out asMover, capturesOnly: true);
+
+        /// <summary>Like <see cref="Captures"/>, but <paramref name="legal"/> gets every legal move of the piece, quiet ones too.</summary>
+        public static void Moves(Match match, int from, List<Move> legal, List<Move> blocked, out Position asMover) =>
+            Collect(match, from, legal, blocked, out asMover, capturesOnly: false);
+
+        static void Collect(Match match, int from, List<Move> legal, List<Move> blocked, out Position asMover, bool capturesOnly)
         {
             legal.Clear();
             blocked.Clear();
@@ -36,7 +43,7 @@ namespace PawnStorm.Core
             }
 
             foreach (Move m in legalAll)
-                if (m.From == from && m.IsCapture) legal.Add(m);
+                if (m.From == from && (m.IsCapture || !capturesOnly)) legal.Add(m);
 
             var pseudo = new List<Move>(64);
             MoveGenerator.GeneratePseudoLegal(asMover, pseudo);

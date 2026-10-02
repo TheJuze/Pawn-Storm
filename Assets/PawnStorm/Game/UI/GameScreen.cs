@@ -18,7 +18,7 @@ namespace PawnStorm.Game
         void Dispose();
     }
 
-    public enum GameMode { HotSeat, VsAI }
+    public enum GameMode { HotSeat, VsAI, Online }
 
     /// <summary>How to (re)start a game.</summary>
     public sealed class GameConfig
@@ -32,6 +32,20 @@ namespace PawnStorm.Game
         public string StartFen;
         /// <summary>A finished game from the history, shown read-only; null = a new game.</summary>
         public PgnGame Review;
+        /// <summary>Online: the game as the host set it up (rules, clock, colours, names).</summary>
+        public OnlineSetup Online;
+        /// <summary>Online: this device hosts the game (else it joined it).</summary>
+        public bool OnlineHost;
+
+        public static GameConfig ForOnline(OnlineSetup setup, bool host) => new GameConfig
+        {
+            Mode = GameMode.Online,
+            Online = setup,
+            OnlineHost = host,
+            TimeControl = setup.TimeControl,
+            Rules = setup.rules,
+            HumanSide = host ? setup.HostSide : setup.HostSide.Opponent(),
+        };
     }
 
     /// <summary>
@@ -71,6 +85,24 @@ namespace PawnStorm.Game
         bool _endShown;
         readonly bool[] _lowBeeped = new bool[2];
         CancellationTokenSource _drawDialog, _takebackDialog, _picker;
+        /// <summary>Online game, or null.</summary>
+        OnlineSession _online;
+        Label _onlineBanner;
+        /// <summary>Online: chat and reactions; null otherwise.</summary>
+        ChatView _chat;
+        /// <summary>Portrait (phone): the chat hides behind this button, which counts the opponent's unread lines.</summary>
+        Button _chatToggle;
+        /// <summary>Portrait: reactions in two taps (this row opens from a button beside the chat button).</summary>
+        VisualElement _reactPicker;
+        VisualElement _side, _actions;
+        bool? _chatPortrait;
+        Label _chatUnread;
+        int _unread;
+        CancellationTokenSource _rematchDialog;
+        readonly VisualElement _turnDisc;
+        readonly Label _turnText;
+        /// <summary>Online: this screen is replaced by a fresh one for the same game (a reconnect); the game goes on.</summary>
+        bool _handedOver;
 
         public VisualElement Root { get; }
 
@@ -86,6 +118,12 @@ namespace PawnStorm.Game
             {
                 bool portrait = e.newRect.width < e.newRect.height;
                 Root.EnableInClassList("portrait", portrait);
+                if (!portrait && _unread > 0)
+                {
+                    _unread = 0; // landscape shows the chat beside the board: nothing is hidden
+                    UpdateUnread();
+                }
+                PlaceChat(portrait);
                 // Portrait: no taller than the full-width square, so the leftover height goes to the side panel.
                 boardArea.style.maxHeight = portrait ? new StyleLength(Root.contentRect.width) : new StyleLength(StyleKeyword.Null);
             });
@@ -103,7 +141,12 @@ namespace PawnStorm.Game
             _top = new PlayerPanel(_assets);
             side.Add(_top);
 
-            var autoStart = new Toggle(L.T("duel.auto_start")) { value = config.Rules.DuelAutoStart };
+            VisualElement turn = Ui.El("turn-status", side);
+            _turnDisc = Ui.El("turn-disc", turn);
+            _turnText = Ui.Lbl("", "turn-text", turn);
+
+            // Text after the box (not the field label, whose fixed label column left a gap before the box).
+            var autoStart = new Toggle { text = L.T("duel.auto_start"), value = config.Rules.DuelAutoStart };
             autoStart.AddToClassList("duel-autostart");
             autoStart.RegisterValueChangedCallback(e => SaveAutoStart(e.newValue));
             // A reviewed game is read-only: its rules and the player's settings stay as they are.
@@ -119,7 +162,8 @@ namespace PawnStorm.Game
             Ui.Btn("▶", () => StepView(+1), "btn nav", nav);
             Ui.Btn("⏭", () => SetView(Live), "btn nav", nav);
 
-            VisualElement actions = Ui.El("actions-row", side);
+            _side = side;
+            VisualElement actions = _actions = Ui.El("actions-row", side);
             _takeback = Ui.Btn("↶", OnTakeback, "btn action", actions);
             _takeback.tooltip = L.T("action.takeback");
             _abort = Ui.Btn("✖", () => _s.Abort(), "btn action", actions);
@@ -142,6 +186,9 @@ namespace PawnStorm.Game
             // Always shown (disabled until the first duel), so browsing the history never resizes the panel.
             _openDuel = Ui.Btn(L.T("action.open_duel"), OpenShownDuel, "btn info-open-duel", side);
 
+            _onlineBanner = Ui.Lbl("", "online-banner", boardArea);
+            _onlineBanner.pickingMode = PickingMode.Ignore;
+
             VisualElement overlay = Ui.El("overlay", Root);
             overlay.pickingMode = PickingMode.Ignore;
             _dialogs = new Dialogs(overlay, _assets);
@@ -149,6 +196,36 @@ namespace PawnStorm.Game
             _host = new MiniGameHost(_assets, overlay, app.transform, _dialogs);
 
             _s = CreateSession(config, _host);
+            if (_online != null)
+            {
+                OnlineSocial social = OnlineService.Instance.Social;
+                _chat = new ChatView(social, _online.LocalSide);
+                _chat.NotSent += OnChatNotSent;
+                side.Add(_chat);
+                _chatToggle = Ui.Btn("", ToggleChat, "btn action chat-toggle", actions);
+                _chatToggle.tooltip = L.T("chat.title");
+                _chatToggle.Add(new ChatIcon());
+                _chatUnread = Ui.Lbl("", "chat-unread", _chatToggle);
+                _chatUnread.pickingMode = PickingMode.Ignore;
+                UpdateUnread();
+
+                Button reactToggle = Ui.Btn("", () => Root.EnableInClassList("reacting", !Root.ClassListContains("reacting")),
+                    "btn action reaction-toggle", actions);
+                reactToggle.tooltip = L.T("chat.reactions");
+                reactToggle.Add(new ReactionFace(Reaction.Calm));
+                _reactPicker = Ui.El("reaction-picker");
+                side.Insert(side.IndexOf(actions) + 1, _reactPicker);
+                foreach (Reaction r in Enum.GetValues(typeof(Reaction)))
+                {
+                    Reaction kind = r;
+                    Button b = Ui.Btn("", () => { if (_chat.React(kind)) Root.RemoveFromClassList("reacting"); }, "btn", _reactPicker);
+                    b.tooltip = L.T(ReactionFace.NameKey(kind));
+                    b.Add(new ReactionFace(kind));
+                }
+                social.LineAdded += OnChatLine;
+                social.RematchChanged += OnRematchChanged;
+                social.RematchDeclined += OnRematchDeclined;
+            }
             _s.Changed += Refresh;
             _s.Notice += OnNotice;
             if (IsReview)
@@ -178,6 +255,17 @@ namespace PawnStorm.Game
             if (c.Review != null) return new ReplaySession(c.Review, resolvers);
             var random = new SeededRandom((ulong)DateTime.Now.Ticks);
             var time = new StopwatchTimeSource();
+            if (c.Mode == GameMode.Online)
+            {
+                OnlineService net = OnlineService.Instance;
+                OnlineSetup o = c.Online;
+                _online = new OnlineSession(o.rules, o.TimeControl, time, host, resolvers, net, c.OnlineHost, c.HumanSide,
+                    o.whiteName, o.blackName, seed: (ulong)DateTime.Now.Ticks ^ (ulong)Environment.TickCount, catchUpSeq: c.OnlineHost ? 0 : o.logLength);
+                _online.Problem += Debug.LogError;
+                net.Failed += OnOnlineFailed;
+                net.Game = _online;
+                return _online;
+            }
             if (c.Mode == GameMode.VsAI)
                 return new VsAISession(c.Rules, c.TimeControl, time, random, host, c.HumanSide, c.AiLevel, resolvers,
                     humanName: Nickname(_app.Settings.nickname, "player.default"), aiName: L.T("player.ai_level", c.AiLevel), start: Start(c),
@@ -193,6 +281,124 @@ namespace PawnStorm.Game
         static Position Start(GameConfig c) => string.IsNullOrEmpty(c.StartFen) ? null : Fen.Parse(c.StartFen);
 
         void OnNotice(Msg message) => _dialogs.Toast(L.T(message));
+
+        void OnOnlineFailed(string key) => _dialogs.Toast(L.T(key), 6f);
+
+        // ---- online: chat, reactions, rematch ----
+
+        void OnChatNotSent() => _dialogs.Toast(L.T("chat.not_sent"), 4f);
+
+        /// <summary>
+        /// A reaction (either player's) shows for a moment next to its sender's name; an opponent's line counts as
+        /// unread while the chat is folded away (portrait).
+        /// </summary>
+        void OnChatLine(ChatLine line)
+        {
+            if (line.Reaction.HasValue) (line.Side == BottomSide ? _bottom : _top).ShowReaction(line.Reaction.Value);
+            if (line.Mine || ChatVisible) return;
+            _unread++;
+            UpdateUnread();
+        }
+
+        bool Portrait => Root.ClassListContains("portrait");
+        bool ChatOpen => Root.ClassListContains("chat-open");
+        bool ChatVisible => !Portrait || ChatOpen;
+
+        /// <summary>Portrait: the open chat sits right under the buttons (in the move list's place); landscape: at the end.</summary>
+        void PlaceChat(bool portrait)
+        {
+            if (_chat == null || _chatPortrait == portrait) return;
+            _chatPortrait = portrait;
+            _chat.RemoveFromHierarchy();
+            if (portrait) _side.Insert(_side.IndexOf(_reactPicker) + 1, _chat);
+            else _side.Add(_chat);
+        }
+
+        /// <summary>Portrait: the chat takes the move list's place, or gives it back.</summary>
+        void ToggleChat()
+        {
+            Root.EnableInClassList("chat-open", !ChatOpen);
+            if (ChatOpen)
+            {
+                _unread = 0;
+                UpdateUnread();
+            }
+            else _chat.StopTyping();
+        }
+
+        void UpdateUnread()
+        {
+            _chatUnread.text = _unread > 9 ? "9+" : _unread.ToString();
+            _chatUnread.style.display = _unread > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        void OnRematchChanged()
+        {
+            OnlineSocial social = OnlineService.Instance.Social;
+            // A guest still replaying the last duel is asked once its game ends here (Refresh calls this again).
+            // One window at a time: an open result window has the rematch button, which accepts the request.
+            if (social.RematchAsked && _rematchDialog == null && _s.Phase == SessionPhase.GameOver)
+            {
+                if (_endDialogOpen) _dialogs.Toast(L.T("dialog.rematch.text", _s.Player(_online.LocalSide.Opponent()).Name), 5f);
+                else _ = AskRematch();
+            }
+            else if (!social.RematchAsked) _rematchDialog?.Cancel();
+        }
+
+        void OnRematchDeclined() => _dialogs.Toast(L.T("online.rematch_declined"), 4f);
+
+        async Task AskRematch()
+        {
+            _rematchDialog = CancellationTokenSource.CreateLinkedTokenSource(_life.Token);
+            try
+            {
+                Side opponent = _online.LocalSide.Opponent();
+                bool yes = await _dialogs.Confirm(L.T("dialog.rematch.title"), L.T("dialog.rematch.text", _s.Player(opponent).Name),
+                    L.T("action.accept"), L.T("action.decline"), _rematchDialog.Token);
+                if (_rematchDialog.IsCancellationRequested) return;
+                if (yes) RequestRematch();
+                else OnlineService.Instance.Social.DeclineRematch();
+            }
+            catch (OperationCanceledException) { }
+            finally { _rematchDialog.Dispose(); _rematchDialog = null; }
+        }
+
+        /// <summary>Asks for (or accepts) a rematch. The host may start the new game right here, replacing this screen.</summary>
+        void RequestRematch()
+        {
+            OnlineService net = OnlineService.Instance;
+            bool accepting = net.Social.RematchAsked;
+            if (!net.RequestRematch())
+            {
+                if (!_life.IsCancellationRequested) _dialogs.Toast(L.T("online.rematch_unavailable"), 4f);
+                return;
+            }
+            if (!_life.IsCancellationRequested && !accepting) _dialogs.Toast(L.T("online.rematch_sent"), 4f);
+        }
+
+        /// <summary>Online: this screen gives way to a fresh one for the same game (after a reconnect), so it must not end it.</summary>
+        public void HandOver() => _handedOver = true;
+
+        /// <summary>
+        /// Connection trouble over the board: this device offline ("reconnecting"), the host gone while this guest waits
+        /// for the game to come to it, or the opponent gone with the time left for them to come back.
+        /// </summary>
+        void UpdateOnlineBanner()
+        {
+            bool over = _online.Phase == SessionPhase.GameOver;
+            TimeSpan? away = over ? null : _online.OpponentAway;
+            string text = null;
+            if (!over && !OnlineService.Instance.Online) text = L.T("online.self_offline");
+            else if (away.HasValue && !_online.IsHost) text = L.T("online.host_away");
+            else if (away.HasValue)
+            {
+                TimeSpan left = OnlineSession.Grace - away.Value;
+                if (left < TimeSpan.Zero) left = TimeSpan.Zero;
+                text = L.T("online.opponent_away", $"{(int)left.TotalMinutes}:{left.Seconds:00}");
+            }
+            _onlineBanner.style.display = text != null ? DisplayStyle.Flex : DisplayStyle.None;
+            if (text != null) _onlineBanner.text = text;
+        }
 
         // ---- who acts from this device ----
 
@@ -256,16 +462,24 @@ namespace PawnStorm.Game
                 _inspected = -1; // the piece has gone
             if (_inspected >= 0)
             {
-                PieceThreats.Captures(_s.Match, _inspected, _threats, _threatsBlocked, out _threatPos);
+                // Where it could go if it were its turn, in grey: it cannot move now.
+                PieceThreats.Moves(_s.Match, _inspected, _threats, _threatsBlocked, out _threatPos);
                 _board.Mark(_inspected, "inspected");
                 foreach (Move m in _threatsBlocked) _board.Mark(m.To, "target-blocked");
                 foreach (Move m in _threats)
                 {
-                    _board.Mark(m.To, "target-capture");
+                    if (!m.IsCapture)
+                    {
+                        _board.Mark(m.To, "ghost");
+                        continue;
+                    }
+                    _board.Mark(m.To, "ghost-capture");
                     OddsBadge(m.VictimSquare, _s.PreviewOdds(_threatPos, m));
                 }
             }
             if (_hover >= 0) _board.Mark(_hover, "hovered");
+
+            UpdateTurnStatus();
 
             List<TurnRecord> upTo = turns.Take(shownTurn + 1).ToList();
             FillPanel(_bottom, BottomSide, shown, upTo);
@@ -290,7 +504,25 @@ namespace PawnStorm.Game
                 _app.Sfx.GameEnd();
                 SaveToHistory();
                 ShowEndDialog();
+                if (_online != null) OnRematchChanged();
             }
+        }
+
+        /// <summary>Which colour moves, and for a single local player whether it is their move; the result once it is over.</summary>
+        void UpdateTurnStatus()
+        {
+            bool over = _s.Phase == SessionPhase.GameOver;
+            Side stm = SideToMove;
+            _turnDisc.style.display = over ? DisplayStyle.None : DisplayStyle.Flex;
+            _turnDisc.EnableInClassList("black", stm == Side.Black);
+            if (over)
+            {
+                _turnText.text = UiText.Result(_s.Match.Status);
+                return;
+            }
+            string side = UiText.SideNom(stm);
+            Side? me = SingleHuman;
+            _turnText.text = me == null ? L.T("turn.to_move", side) : L.T(me == stm ? "turn.yours" : "turn.theirs", side);
         }
 
         /// <summary>Attack chance in the corner of the target, coloured for the attacker.</summary>
@@ -539,7 +771,7 @@ namespace PawnStorm.Game
             bool Aims(Move m) => m.To == _hover || m.VictimSquare == _hover;
             if (_inspected >= 0)
             {
-                if (_threats.Any(Aims)) return null;
+                if (_threats.Any(m => m.IsCapture && Aims(m))) return null;
                 Move blockedThreat = _threatsBlocked.FirstOrDefault(Aims);
                 return blockedThreat.IsCapture ? BreakdownView.Blocked(WhyIllegal(_threatPos, blockedThreat)) : null;
             }
@@ -662,7 +894,7 @@ namespace PawnStorm.Game
                 White = _s.Player(Side.White).Name,
                 Black = _s.Player(Side.Black).Name,
                 TimeControl = c.Control,
-                Mode = SingleHuman != null ? SessionMode.VsAI : SessionMode.HotSeat,
+                Mode = _config.Mode == GameMode.Online ? SessionMode.Online : SingleHuman != null ? SessionMode.VsAI : SessionMode.HotSeat,
                 HumanSide = SingleHuman ?? Side.White,
                 AiLevel = _config.Review?.AiLevel ?? _config.AiLevel,
                 WhiteLeft = c.IsUnlimited ? (TimeSpan?)null : c.Remaining(Side.White),
@@ -758,18 +990,29 @@ namespace PawnStorm.Game
         {
             if (_endDialogOpen) return;
             _endDialogOpen = true;
+            _rematchDialog?.Cancel(); // the result window's rematch button answers the request instead
             int pick;
             try
             {
                 await Ui.Delay(delay, _life.Token);
                 GameStatus st = _s.Match.Status;
-                pick = await _dialogs.Choice(UiText.Result(st), null, DuelStatsElement(), _life.Token,
-                    L.T("action.rematch"), L.T("action.analysis"), L.T("menu.export_pgn"), L.T("menu.exit_to_menu"));
+                string title = st.Reason == GameEndReason.OpponentLeft ? $"{UiText.Result(st)}\n{L.T("online.opponent_left")}" : UiText.Result(st);
+                // Online, a rematch needs both players: the button asks for it, or accepts the opponent's request.
+                OnlineSocial social = _online != null ? OnlineService.Instance.Social : null;
+                string rematch = social == null ? L.T("action.rematch")
+                    : social.RematchAsked ? L.T("online.rematch_accept")
+                    : social.RematchSent ? L.T("online.rematch_waiting")
+                    : L.T("action.rematch");
+                pick = await _dialogs.Choice(title, null, DuelStatsElement(), _life.Token,
+                    rematch, L.T("action.analysis"), L.T("menu.export_pgn"), L.T("menu.exit_to_menu"));
             }
             catch (OperationCanceledException) { return; }
             finally { _endDialogOpen = false; }
             switch (pick)
             {
+                case 0 when _online != null:
+                    RequestRematch();
+                    break;
                 case 0:
                     var again = new GameConfig
                     {
@@ -790,9 +1033,26 @@ namespace PawnStorm.Game
         {
             _s.Tick();
             UpdateClocks();
+            if (_online != null) UpdateOnlineBanner();
 
             if (_input == null) return;
             bool back = _input.Back.WasPressedThisFrame();
+            if (_chat != null && _chat.Typing)
+            {
+                // Keys belong to the text field (arrows, letters); Esc only leaves it.
+                if (back) _chat.StopTyping();
+                return;
+            }
+            if (back && Root.ClassListContains("reacting") && _dialogs.OpenCount == 0 && !_host.DuelOpen)
+            {
+                Root.RemoveFromClassList("reacting");
+                return;
+            }
+            if (back && _chat != null && Portrait && ChatOpen && _dialogs.OpenCount == 0 && !_host.DuelOpen)
+            {
+                ToggleChat();
+                return;
+            }
             if (_host.DuelOpen)
             {
                 if (back) _host.RequestWithdraw();
@@ -824,6 +1084,20 @@ namespace PawnStorm.Game
             _s.Notice -= OnNotice;
             _life.Cancel();
             _life.Dispose();
+            if (_online != null)
+            {
+                OnlineService.Instance.Failed -= OnOnlineFailed;
+                OnlineSocial social = OnlineService.Instance.Social;
+                social.LineAdded -= OnChatLine;
+                social.RematchChanged -= OnRematchChanged;
+                social.RematchDeclined -= OnRematchDeclined;
+                _chat.Dispose();
+                if (_handedOver)
+                {
+                    _online.Close(); // the next screen plays on; nothing ends and nothing is saved here
+                    return;
+                }
+            }
             // Ends a running game cleanly so pending mini-games and timers stop.
             if (_s.Phase != SessionPhase.GameOver)
             {
@@ -836,6 +1110,7 @@ namespace PawnStorm.Game
                 _endShown = true;
                 SaveToHistory();
             }
+            _online?.Close(); // a guest's resignation is only sent: its duel in flight is cancelled here
         }
     }
 }
