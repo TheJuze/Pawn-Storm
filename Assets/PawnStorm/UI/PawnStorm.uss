@@ -177,7 +177,7 @@
 .status-dot { width: 12px; height: 12px; border-radius: 6px; background-color: #555; margin-right: 10px; }
 .status-dot.active { background-color: var(--accent); }
 .status-dot.thinking { background-color: var(--accent-2); }
-.player-name { flex-grow: 1; font-size: 20px; color: var(--text-strong); }
+.player-name { flex-grow: 0; flex-shrink: 1; font-size: 20px; color: var(--text-strong); }
 .clock {
     font-size: 34px;
     color: var(--text-strong);
@@ -554,8 +554,10 @@
 .square.drag-over { border-width: 4px; border-color: rgba(255, 255, 255, 0.65); }
 
 /* ---------- duel auto-start (above the move list) ---------- */
-.duel-autostart { margin: 2px 0; }
-.duel-autostart .unity-toggle__text { color: var(--text); font-size: 18px; }
+.duel-autostart { margin: 2px 0; padding: 4px 12px; }
+.duel-autostart .unity-toggle__input { align-items: center; }
+.duel-autostart .unity-toggle__checkmark { width: 20px; height: 20px; border-radius: 4px; margin: 0 10px 0 0; }
+.duel-autostart .unity-toggle__text { color: var(--text); font-size: 18px; margin: 0; padding: 0; }
 
 /* ---------- hand cursor on everything clickable ---------- */
 /* Runtime panels ignore cursor keywords (link, pointer); only a texture works. Hotspot = the index fingertip. */
@@ -565,3 +567,80 @@
     cursor: url("../Art/Cursors/Hand.png") 6 1;
 }
 .unity-button:disabled, .move-cell.empty { cursor: initial; }
+
+/* ---------- moves of a piece that cannot move now (opponent's turn, enemy piece): grey ---------- */
+.square.ghost .hint { display: flex; background-color: rgba(110, 110, 110, 0.6); }
+.square.ghost-capture .hint {
+    display: flex; left: 2%; top: 2%; width: 96%; height: 96%;
+    background-color: rgba(0, 0, 0, 0); border-width: 6px; border-color: rgba(110, 110, 110, 0.75);
+}
+
+/* ---------- whose move ---------- */
+.turn-status { flex-direction: row; align-items: center; padding: 4px 12px; }
+.turn-disc {
+    width: 16px; height: 16px; border-radius: 8px; margin-right: 10px; flex-shrink: 0;
+    background-color: #f2f2f2; border-width: 1px; border-color: #888;
+}
+.turn-disc.black { background-color: #1a1a1a; border-color: #888; }
+.turn-text { font-size: 18px; color: var(--text-strong); white-space: normal; flex-shrink: 1; }
+
+/* ---------- online chat and reactions ---------- */
+.side-panel > .chat-box { flex-shrink: 1; }
+/* Shares the height with the move list half and half (same grow, basis and minimum). */
+.chat-box { flex-grow: 1; flex-basis: 0; min-height: 120px; background-color: var(--panel); border-radius: 4px; margin: 4px 0; padding: 4px; }
+.chat-scroll { flex-grow: 1; flex-basis: 0; }
+.chat-empty { color: #777; font-size: 16px; white-space: normal; padding: 4px; }
+.chat-line { flex-direction: row; align-items: center; padding: 1px 4px; }
+.chat-name { font-size: 16px; -unity-font-style: bold; margin-right: 6px; flex-shrink: 0; }
+.chat-line.mine .chat-name { color: #9ac56a; }
+.chat-line.theirs .chat-name { color: #e5c07b; }
+.chat-text { font-size: 16px; color: var(--text-strong); white-space: normal; flex-shrink: 1; }
+.chat-line-face { width: 26px; height: 26px; }
+.chat-reactions { flex-direction: row; justify-content: center; flex-shrink: 0; display: none; }
+.chat-box.reactions-open .chat-reactions { display: flex; }
+.btn.chat-emoji { width: 44px; margin: 2px; padding: 5px; }
+.chat-box.reactions-open .btn.chat-emoji { background-color: var(--accent-2); }
+.chat-emoji .reaction-face { flex-grow: 1; }
+.btn.chat-reaction { width: 60px; height: 54px; padding: 5px; margin: 2px 6px; }
+.chat-reaction .reaction-face { flex-grow: 1; }
+.chat-input-row { flex-direction: row; flex-shrink: 0; }
+.chat-input { flex-grow: 1; margin: 2px; }
+.chat-input > .unity-text-field__input { font-size: 16px; padding: 6px; }
+.btn.chat-send { margin: 2px; padding: 4px 14px; }
+/* A reaction beside its sender's name (off the board): slides in from the left, then drifts right and fades out (sideways: on a phone the board is right above the top panel). */
+.panel-reaction {
+    width: 48px; height: 48px; margin: -8px 8px; flex-shrink: 0;
+    opacity: 0; translate: -24px 0; scale: 0.7 0.7;
+    transition-property: opacity, translate, scale; transition-duration: 0.35s, 0.35s, 0.35s;
+    transition-timing-function: ease-out, ease-out-back, ease-out-back;
+}
+.panel-reaction.shown { opacity: 1; translate: 0 0; scale: 1 1; }
+.panel-reaction.leaving {
+    opacity: 0; translate: 56px 0; scale: 1.1 1.1;
+    transition-duration: 0.8s, 0.8s, 0.8s; transition-timing-function: ease-in, ease-in, ease-in;
+}
+.panel-reaction-face { flex-grow: 1; }
+.player-spacer { flex-grow: 1; }
+
+/* Phone (portrait): the chat folds into a button with the unread count and opens in the move list's place. */
+.btn.chat-toggle { display: none; position: relative; }
+.game-screen.portrait .btn.chat-toggle { display: flex; }
+.game-screen.portrait.chat-open .btn.chat-toggle { background-color: var(--accent-2); }
+.chat-icon { width: 30px; height: 30px; align-self: center; color: var(--text-strong); }
+.chat-unread {
+    position: absolute; top: 2px; right: 6px; min-width: 22px; height: 22px; padding: 0 5px;
+    border-radius: 11px; background-color: #d63031; color: white;
+    font-size: 14px; -unity-font-style: bold; -unity-text-align: middle-center;
+}
+/* Phone: reactions in two taps, from a button beside the chat button. */
+.btn.reaction-toggle { display: none; }
+.game-screen.portrait .btn.reaction-toggle { display: flex; }
+.game-screen.portrait.reacting .btn.reaction-toggle { background-color: var(--accent-2); }
+.reaction-toggle .reaction-face { width: 30px; height: 30px; align-self: center; }
+.reaction-picker { display: none; flex-direction: row; justify-content: space-around; background-color: var(--panel); border-radius: 4px; margin: 4px 0; padding: 4px; }
+.game-screen.portrait.reacting .reaction-picker { display: flex; }
+.reaction-picker > .btn { width: 76px; height: 66px; padding: 6px; }
+.reaction-picker .reaction-face { flex-grow: 1; }
+.game-screen.portrait .chat-box { display: none; }
+.game-screen.portrait.chat-open .chat-box { display: flex; }
+.game-screen.portrait.chat-open .moves-box { display: none; }

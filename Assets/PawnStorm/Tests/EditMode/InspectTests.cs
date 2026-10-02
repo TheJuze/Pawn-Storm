@@ -40,6 +40,18 @@ namespace PawnStorm.Core.Tests
         }
 
         [Test]
+        public void Moves_IncludeQuietMovesOfAPieceOffItsTurn()
+        {
+            var match = new Match(new RuleSet(), Fen.Parse(Fen2));
+            var legal = new List<Move>();
+            var blocked = new List<Move>();
+            PieceThreats.Moves(match, Squares.Parse("f4"), legal, blocked, out Position asMover);
+            CollectionAssert.AreEquivalent(new[] { "f4f3", "f4e3" }, legal.Select(m => m.ToUci()).ToArray());
+            Assert.AreEqual(Side.Black, asMover.SideToMove);
+            Assert.AreEqual(Side.White, match.Position.SideToMove, "the live position is not touched");
+        }
+
+        [Test]
         public void EmptySquare_NoCaptures()
         {
             var match = new Match(new RuleSet(), Fen.Parse(Fen2));

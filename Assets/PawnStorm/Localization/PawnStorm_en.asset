@@ -1406,6 +1406,86 @@ MonoBehaviour:
     m_Localized: "Connection lost \xB7 reconnecting\u2026"
     m_Metadata:
       m_Items: []
+  - m_Id: 1758922988838912
+    m_Localized: '{0} to move'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923014004736
+    m_Localized: "Your move \xB7 {0}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923014004737
+    m_Localized: "Opponent's move \xB7 {0}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923014004738
+    m_Localized: Say hi to your opponent, or send a reaction.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923014004739
+    m_Localized: "Message\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923014004740
+    m_Localized: Send
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923014004741
+    m_Localized: 'Not sent: the opponent is not connected.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923014004742
+    m_Localized: Angry
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923014004743
+    m_Localized: Laughing hard
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923022393344
+    m_Localized: Calm
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923022393345
+    m_Localized: No brain
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923022393346
+    m_Localized: Rematch?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923022393347
+    m_Localized: '{0} wants a rematch. Colours swap.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923022393348
+    m_Localized: Accept rematch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923022393349
+    m_Localized: "Rematch \xB7 waiting for the opponent"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923022393350
+    m_Localized: "Rematch offered. Waiting for the opponent\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923022393351
+    m_Localized: The opponent declined the rematch.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1758923022393352
+    m_Localized: 'No rematch: the opponent is no longer here.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1780037261975552
+    m_Localized: Chat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1780572681658368
+    m_Localized: Reactions
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

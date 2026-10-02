@@ -48,6 +48,7 @@ namespace PawnStorm.Game
             _panel = GetComponent<PanelRenderer>();
             _panel.RegisterUIReloadCallback(OnUIReload);
             OnlineService.Instance.SetupReceived += OnOnlineSetup;
+            OnlineService.Instance.RematchStarting += OnOnlineRematch;
             Sfx = GetComponent<Sfx>();
             StartCoroutine(Boot());
         }
@@ -84,6 +85,7 @@ namespace PawnStorm.Game
         {
             if (_panel != null) _panel.UnregisterUIReloadCallback(OnUIReload);
             OnlineService.Instance.SetupReceived -= OnOnlineSetup;
+            OnlineService.Instance.RematchStarting -= OnOnlineRematch;
             StopAllCoroutines(); // boot or a language switch must not show a screen while disabled
             _screen?.Root.RemoveFromHierarchy(); // the panel may stay up; its buttons must not reach this AppRoot
             _root = null;
@@ -170,6 +172,13 @@ namespace PawnStorm.Game
             if (_root == null) return;
             if (_screen is GameScreen old) old.HandOver();
             StartGame(GameConfig.ForOnline(setup, host: false));
+        }
+
+        /// <summary>Host: both players want a rematch; the finished game's screen gives way to the new game.</summary>
+        void OnOnlineRematch(OnlineSetup setup)
+        {
+            if (_root == null) return;
+            StartGame(GameConfig.ForOnline(setup, host: true));
         }
 
         /// <summary>This player's name for the opponent: the nickname from the settings, or the localized default.</summary>

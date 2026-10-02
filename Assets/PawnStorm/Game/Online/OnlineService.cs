@@ -51,6 +51,12 @@ namespace PawnStorm.Game
 
         public static OnlineService Instance { get; } = new OnlineService();
 
+        OnlineService()
+        {
+            Social = new OnlineSocial(SendSocial) { NameOf = side => Game?.Player(side).Name };
+            Social.RematchAgreed += StartRematch;
+        }
+
         ISession _session;
         NetworkManager _net;
         OnlineSetup _setup;
@@ -77,6 +83,44 @@ namespace PawnStorm.Game
 
         /// <summary>Something the player should read: the localized key of a failure (rejected, connection lost for good).</summary>
         public event Action<string> Failed;
+
+        /// <summary>Chat, reactions and rematch requests of this session; they outlive the game screens.</summary>
+        public OnlineSocial Social { get; }
+
+        /// <summary>Host: both players agreed on a rematch. Start the game screen (synchronously); the setup goes to the guest next.</summary>
+        public event Action<OnlineSetup> RematchStarting;
+
+        /// <summary>This device's side in the current game.</summary>
+        Side LocalSide => IsHost ? _setup.HostSide : _setup.HostSide.Opponent();
+
+        bool GameOverHere => Game != null && Game.Phase == SessionPhase.GameOver;
+
+        bool SendSocial(SocialMessage m) =>
+            _session != null && _connected && SendRaw(IsHost ? _guestClient : NetworkManager.ServerClientId, 'c', JsonUtility.ToJson(m));
+
+        /// <summary>
+        /// Asks for a rematch, or accepts the opponent's. False when the opponent cannot be reached: then nothing changes,
+        /// so an opponent's request stays open for when they are back.
+        /// </summary>
+        public bool RequestRematch() => _setup != null && _connected && Social.RequestRematch(IsHost, GameOverHere);
+
+        /// <summary>
+        /// Host: a new game between the same players, colours swapped, same rules and clock. This device starts its
+        /// screen first (it becomes <see cref="Game"/>), then the guest gets the setup like a joining guest does.
+        /// </summary>
+        void StartRematch()
+        {
+            if (!IsHost || _setup == null || !GameOverHere || !_connected) return;
+            OnlineSetup next = _setup.Clone();
+            next.hostSide = 1 - next.hostSide;
+            (next.whiteName, next.blackName) = (next.blackName, next.whiteName);
+            next.logLength = 0;
+            _setup = next;
+            Social.ResetRematch();
+            OnlineSession finished = Game;
+            RematchStarting?.Invoke(next);
+            if (Game != finished) SendGame(); // else no screen took the new game here: the guest keeps the old one
+        }
 
         // ---- IOnlineLink ----
 
@@ -260,6 +304,7 @@ namespace PawnStorm.Game
             _left = false;
             _code = null;
             _early.Clear();
+            Social.Clear();
             Game = null;
             Detach();
             if (session == null) return;
@@ -621,16 +666,18 @@ namespace PawnStorm.Game
         public string LocalName { get; set; } = "";
 
         /// <param name="force">Send even to a client that is not the accepted guest (to tell it why it is turned away).</param>
-        void SendRaw(ulong to, char kind, string body, bool force = false)
+        /// <returns>True when the message went out.</returns>
+        bool SendRaw(ulong to, char kind, string body, bool force = false)
         {
-            if (_net == null || !_net.IsListening || to == ulong.MaxValue || _net.CustomMessagingManager == null) return;
-            if (IsHost && !_connected && !force) return; // the log keeps everything for the guest's return
+            if (_net == null || !_net.IsListening || to == ulong.MaxValue || _net.CustomMessagingManager == null) return false;
+            if (IsHost && !_connected && !force) return false; // the log keeps everything for the guest's return
             string text = kind + body;
             using (var writer = new FastBufferWriter(256, Allocator.Temp, MaxMessageBytes))
             {
                 writer.WriteValueSafe(text);
                 _net.CustomMessagingManager.SendNamedMessage(MessageName, to, writer, NetworkDelivery.ReliableFragmentedSequenced);
             }
+            return true;
         }
 
         void OnMessage(ulong sender, FastBufferReader reader)
@@ -645,6 +692,10 @@ namespace PawnStorm.Game
                     case 'h' when IsHost: OnHello(sender, JsonUtility.FromJson<OnlineHello>(body)); break;
                     case 's' when !IsHost: OnSetup(JsonUtility.FromJson<OnlineSetup>(body)); break;
                     case 'r' when !IsHost: OnRejected(body); break;
+                    case 'c':
+                        if ((IsHost && sender != _guestClient) || _setup == null) return;
+                        Social.Receive(JsonUtility.FromJson<SocialMessage>(body), LocalSide.Opponent(), IsHost, GameOverHere);
+                        break;
                     case 'e':
                         if (IsHost && sender != _guestClient) return;
                         Deliver(JsonUtility.FromJson<NetEvent>(body));
@@ -702,6 +753,7 @@ namespace PawnStorm.Game
             if (setup == null) return;
             _setup = setup;
             _early.Clear(); // a new copy of the log follows
+            Social.ResetRematch(); // a rematch, or the game sent again after a reconnect: an open request is void
             SetupReceived?.Invoke(setup);
         }
 
