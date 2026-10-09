@@ -46,6 +46,8 @@ namespace PawnStorm.Core
         public int AiLevel => Int("PS_AiLevel");
         public int PlyCount => Int("PlyCount");
         public int DuelCount => Int("PS_Duels");
+        /// <summary>Classic chess (no duels): any PGN without the Chanchess Variant tag.</summary>
+        public bool IsClassic => Tag("Variant") != Pgn.VariantName;
 
         /// <summary>From the TimeControl tag ("300+2"); "-" or missing = no clock.</summary>
         public TimeControl TimeControl

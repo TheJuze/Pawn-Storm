@@ -21,6 +21,8 @@ namespace PawnStorm.Game
         public int aiLevel = 2;
         /// <summary>0 = white, 1 = black, 2 = random.</summary>
         public int aiColor = 0;
+        /// <summary>The game options window's last rules choice: classic chess (no duels) instead of Chanchess.</summary>
+        public bool classicChess = false;
         /// <summary>Locale identifier code ("ru", "en"); empty = detect from Application.systemLanguage.</summary>
         public string language = "";
         /// <summary>The first-launch welcome screen has been dismissed.</summary>
@@ -35,8 +37,9 @@ namespace PawnStorm.Game
 
     public static class SettingsStore
     {
-        /// <summary>2: support default became half base power, rounded down. 3: risky captures forbidden by default (ForbidCheck).</summary>
-        public const int CurrentVersion = 3;
+        /// <summary>2: support default became half base power, rounded down. 3: risky captures forbidden by default (ForbidCheck).
+        /// 4: a failed capture that leaves the attacker in check loses the game by default (LoseOnCheck).</summary>
+        public const int CurrentVersion = 4;
 
         public static string DefaultPath => Path.Combine(Application.persistentDataPath, "settings.json");
 
@@ -126,6 +129,8 @@ namespace PawnStorm.Game
             }
             // Before version 3 WarnMate was the default, so a saved WarnMate is the old default: move it to the strict rule.
             if (s.version < 3 && r.RiskyCapturePolicy == RiskyCapturePolicy.WarnMate) r.RiskyCapturePolicy = RiskyCapturePolicy.ForbidCheck;
+            // Before version 4 ForbidCheck was the default (other choices only in developer mode): move it to LoseOnCheck.
+            if (s.version < 4 && r.RiskyCapturePolicy == RiskyCapturePolicy.ForbidCheck) r.RiskyCapturePolicy = RiskyCapturePolicy.LoseOnCheck;
             s.version = CurrentVersion;
             if (json.Contains("\"DuelAnimationSeconds\"")) return;
             LegacyRules old = JsonUtility.FromJson<LegacyFile>(json)?.rules;

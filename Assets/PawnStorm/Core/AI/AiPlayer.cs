@@ -9,7 +9,7 @@ namespace PawnStorm.Core
     /// S·value(success) + T·value(tie: both die) + F·value(failure) with the mini-game odds, the failure played by the current
     /// rules (defender relocation, bounce, wounds…; a promoting defender becomes a queen).
     /// Depth = plies (difficulty 1, 2, 3). Terminal positions (mate, stalemate, 50-move rule, threefold repetition,
-    /// dead draw) are recognised at every node, including the horizon. MustMoveAgain retries keep their exclusions.
+    /// dead draw, a LoseOnCheck loss) are recognised at every node, including the horizon. MustMoveAgain retries keep their exclusions.
     /// Thread-safe per call: all search state lives in a per-call context over a private copy of the position.
     /// </summary>
     public sealed class AiPlayer
@@ -155,7 +155,13 @@ namespace PawnStorm.Core
         /// <summary>Value for the attacker after a capture attempt that did not succeed.</summary>
         float AfterAttempt(Context ctx, Position after, Move m, int depth, IReadOnlyCollection<Move> excluded, bool retry)
         {
-            if (!retry) return -SearchTurn(ctx, after, depth - 1);
+            if (!retry)
+            {
+                // LoseOnCheck: handing the move over with one's own king in check loses the game.
+                if (_rules.RiskyCapturePolicy == RiskyCapturePolicy.LoseOnCheck && Attacks.InCheck(after, after.SideToMove.Opponent()))
+                    return -MateScore - depth;
+                return -SearchTurn(ctx, after, depth - 1);
+            }
             // Same side moves again and may not repeat this capture (nor earlier failed ones).
             var more = excluded != null ? new List<Move>(excluded) : new List<Move>();
             more.Add(m);

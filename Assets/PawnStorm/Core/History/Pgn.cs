@@ -11,7 +11,8 @@ namespace PawnStorm.Core
 
     public sealed class PgnInfo
     {
-        public string Event = Pgn.VariantName;
+        /// <summary>Null = by the rules: <see cref="Pgn.VariantName"/>, or <see cref="Pgn.ClassicEvent"/> without duels.</summary>
+        public string Event;
         public string Site = "-";
         /// <summary>Local date and time; written as the Date and Time tags.</summary>
         public DateTime Date = DateTime.Now;
@@ -37,6 +38,8 @@ namespace PawnStorm.Core
     {
         /// <summary>The game's name in the Event (default) and Variant tags.</summary>
         public const string VariantName = "Chanchess";
+        /// <summary>The Event of a classic chess game (no duels).</summary>
+        public const string ClassicEvent = "Classic chess";
 
         public static string Write(GameRecord game, PgnInfo info = null)
         {
@@ -45,14 +48,16 @@ namespace PawnStorm.Core
             GameStatus status = game.Match.Status;
             string result = ResultToken(status);
 
-            Tag(sb, "Event", info.Event);
+            Tag(sb, "Event", info.Event ?? (game.Rules.DuelsEnabled ? VariantName : ClassicEvent));
             Tag(sb, "Site", info.Site);
             Tag(sb, "Date", info.Date.ToString("yyyy.MM.dd", CultureInfo.InvariantCulture));
             Tag(sb, "Round", info.Round);
             Tag(sb, "White", info.White);
             Tag(sb, "Black", info.Black);
             Tag(sb, "Result", result);
-            Tag(sb, "Variant", VariantName);
+            // Classic chess is written as a standard PGN: no Variant tag and no rule tags, so any chess program reads it.
+            bool duels = game.Rules.DuelsEnabled;
+            if (duels) Tag(sb, "Variant", VariantName);
             string startFen = Fen.Write(game.StartPosition);
             if (startFen != Fen.StartPosition)
             {
@@ -67,16 +72,17 @@ namespace PawnStorm.Core
                 Tag(sb, "PS_EndReason", status.Reason.ToString());
             }
             Tag(sb, "PlyCount", game.Turns.Count.ToString(CultureInfo.InvariantCulture));
-            int duels = 0;
-            foreach (TurnRecord turn in game.Turns) foreach (PlyRecord p in turn.Attempts) if (p.Turn.HadDuel) duels++;
-            Tag(sb, "PS_Duels", duels.ToString(CultureInfo.InvariantCulture));
+            int duelCount = 0;
+            foreach (TurnRecord turn in game.Turns) foreach (PlyRecord p in turn.Attempts) if (p.Turn.HadDuel) duelCount++;
+            if (duels) Tag(sb, "PS_Duels", duelCount.ToString(CultureInfo.InvariantCulture));
             if (info.Mode.HasValue) Tag(sb, "PS_Mode", info.Mode.Value.ToString());
             if (info.HumanSide.HasValue) Tag(sb, "PS_HumanSide", info.HumanSide.Value.ToString());
             if (info.Mode == SessionMode.VsAI) Tag(sb, "PS_AiLevel", info.AiLevel.ToString(CultureInfo.InvariantCulture));
             if (info.WhiteLeft.HasValue) Tag(sb, "PS_WhiteClockMs", ((long)info.WhiteLeft.Value.TotalMilliseconds).ToString(CultureInfo.InvariantCulture));
             if (info.BlackLeft.HasValue) Tag(sb, "PS_BlackClockMs", ((long)info.BlackLeft.Value.TotalMilliseconds).ToString(CultureInfo.InvariantCulture));
-            foreach (FieldInfo f in typeof(RuleSet).GetFields(BindingFlags.Public | BindingFlags.Instance))
-                Tag(sb, "PS_" + f.Name, Convert.ToString(f.GetValue(game.Rules), CultureInfo.InvariantCulture));
+            if (duels)
+                foreach (FieldInfo f in typeof(RuleSet).GetFields(BindingFlags.Public | BindingFlags.Instance))
+                    Tag(sb, "PS_" + f.Name, Convert.ToString(f.GetValue(game.Rules), CultureInfo.InvariantCulture));
 
             sb.Append('\n');
             sb.Append(Wrap(MoveTokens(game, result), 80));
@@ -167,6 +173,7 @@ namespace PawnStorm.Core
             GameEndReason.TimeoutVsLoneKing => "time forfeit",
             GameEndReason.Aborted => "abandoned",
             GameEndReason.OpponentLeft => "abandoned",
+            GameEndReason.FailedCaptureCheck => "rules infraction",
             _ => "normal"
         };
 

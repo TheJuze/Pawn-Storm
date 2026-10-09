@@ -1,0 +1,73 @@
+/* Colors follow Assets/PawnStorm/UI/PawnStorm.uss (--bg, --panel, --text, --accent). */
+html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #161512;
+    color: #bababa;
+    font-family: "Noto Sans", system-ui, sans-serif;
+    overscroll-behavior: none;
+}
+
+/* The game lays itself out for any aspect ratio, so the canvas fills the window. */
+#unity-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    display: block;
+    background: #161512;
+    outline: none;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#loading {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: #161512;
+}
+
+#loading img { width: 112px; height: 112px; }
+
+#loading-title {
+    color: #e8e6e3;
+    font-size: 28px;
+    font-weight: bold;
+    letter-spacing: 0.04em;
+}
+
+#progress {
+    width: min(260px, 70vw);
+    height: 6px;
+    border-radius: 3px;
+    background: #302e2c;
+    overflow: hidden;
+}
+
+#progress-full {
+    width: 0;
+    height: 100%;
+    background: #629924;
+    transition: width 0.2s;
+}
+
+#banner {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    text-align: center;
+}
+
+#banner div { padding: 10px 16px; color: #fff; }
+#banner .warning { background: #6b3a1f; }
+#banner .error { background: #b33a3a; }

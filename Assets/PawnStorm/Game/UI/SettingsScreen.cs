@@ -120,13 +120,14 @@ namespace PawnStorm.Game
 
         void ApplyPreset(RuleSet preset, string name)
         {
-            // A preset sets the duel rules; the mini-game and the player's options stay as they are.
+            // A preset sets the duel rules; the mini-game, risky captures and the player's options stay as they are.
             preset.MiniGameMode = _rules.MiniGameMode;
             preset.MiniGameId = _rules.MiniGameId;
             preset.DuelAnimationSeconds = _rules.DuelAnimationSeconds;
             preset.DuelAutoStart = _rules.DuelAutoStart;
             preset.DuelAutoStartPause = _rules.DuelAutoStartPause;
             preset.HideSeekAutoPlaceForHuman = _rules.HideSeekAutoPlaceForHuman;
+            preset.RiskyCapturePolicy = _rules.RiskyCapturePolicy; // chosen per game in the game options window
             _rules = preset;
             BuildForm();
             _note.text = L.T("settings.preset_applied", name);
@@ -144,7 +145,7 @@ namespace PawnStorm.Game
 
         /// <summary>
         /// Marks the preset the draft rules match (none after a manual tweak) and describes it. Player options —
-        /// mini-game, animations, hide-and-seek placement — are not part of a preset's identity.
+        /// mini-game, animations, hide-and-seek placement, risky captures — are not part of a preset's identity.
         /// </summary>
         void RefreshPresets()
         {
@@ -163,6 +164,7 @@ namespace PawnStorm.Game
             r.DuelAutoStart = false;
             r.DuelAutoStartPause = 0f;
             r.HideSeekAutoPlaceForHuman = false;
+            r.RiskyCapturePolicy = RiskyCapturePolicy.LoseOnCheck;
             return JsonUtility.ToJson(r);
         }
 
@@ -200,10 +202,6 @@ namespace PawnStorm.Game
                 (FailedAttackOutcome.Bounce, L.T("settings.failed_outcome.bounce")),
                 (FailedAttackOutcome.AttackerDies, L.T("settings.failed_outcome.attacker_dies")),
                 (FailedAttackOutcome.Wounded, L.T("settings.failed_outcome.wounded")));
-            EnumRow(L.T("settings.risky_policy"), () => r.RiskyCapturePolicy, v => r.RiskyCapturePolicy = v,
-                (RiskyCapturePolicy.WarnMate, L.T("settings.risky_policy.warn_mate")),
-                (RiskyCapturePolicy.ForbidCheck, L.T("settings.risky_policy.forbid_check")),
-                (RiskyCapturePolicy.Allow, L.T("settings.risky_policy.allow")));
             EnumRow(L.T("settings.check_escape"), () => r.CheckEscapeRule, v => r.CheckEscapeRule = v,
                 (CheckEscapeRule.AutoSuccess, L.T("settings.check_escape.auto_success")), (CheckEscapeRule.MustMoveAgain, L.T("settings.check_escape.must_move_again")));
 

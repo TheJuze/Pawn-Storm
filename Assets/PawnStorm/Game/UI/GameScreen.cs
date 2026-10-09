@@ -149,8 +149,8 @@ namespace PawnStorm.Game
             var autoStart = new Toggle { text = L.T("duel.auto_start"), value = config.Rules.DuelAutoStart };
             autoStart.AddToClassList("duel-autostart");
             autoStart.RegisterValueChangedCallback(e => SaveAutoStart(e.newValue));
-            // A reviewed game is read-only: its rules and the player's settings stay as they are.
-            if (config.Review != null) autoStart.style.display = DisplayStyle.None;
+            // A reviewed game is read-only: its rules and the player's settings stay as they are. Classic chess has no duels.
+            if (config.Review != null || !config.Rules.DuelsEnabled) autoStart.style.display = DisplayStyle.None;
             side.Add(autoStart);
 
             VisualElement movesBox = Ui.El("moves-box", side);
@@ -185,6 +185,7 @@ namespace PawnStorm.Game
 
             // Always shown (disabled until the first duel), so browsing the history never resizes the panel.
             _openDuel = Ui.Btn(L.T("action.open_duel"), OpenShownDuel, "btn info-open-duel", side);
+            if (!config.Rules.DuelsEnabled) _openDuel.style.display = DisplayStyle.None;
 
             _onlineBanner = Ui.Lbl("", "online-banner", boardArea);
             _onlineBanner.pickingMode = PickingMode.Ignore;
@@ -447,8 +448,9 @@ namespace PawnStorm.Game
                 foreach (Move m in _s.Match.LegalMoves.Where(m => m.From == _selected))
                     _board.Mark(m.To, m.IsCapture ? "target-capture" : "target");
                 // Captures the rules forbid: red ring; hover/click tells why.
-                // Allowed captures whose failure could mate you: orange ring.
-                foreach (Move m in _s.Match.LegalMoves.Where(m => m.From == _selected && m.IsCapture && _s.Match.MateWarning(m) != null))
+                // Allowed captures whose failure could mate you (WarnMate) or lose the game (LoseOnCheck): orange ring;
+                // a click asks before attacking, so it works without hover too.
+                foreach (Move m in _s.Match.LegalMoves.Where(m => m.From == _selected && m.IsCapture && _s.Match.RiskWarning(m) != null))
                     _board.Mark(m.To, "target-risky");
                 foreach (Move m in BlockedCapturesFrom(_selected))
                     _board.Mark(m.To, "target-blocked");
@@ -525,9 +527,10 @@ namespace PawnStorm.Game
             _turnText.text = me == null ? L.T("turn.to_move", side) : L.T(me == stm ? "turn.yours" : "turn.theirs", side);
         }
 
-        /// <summary>Attack chance in the corner of the target, coloured for the attacker.</summary>
+        /// <summary>Attack chance in the corner of the target, coloured for the attacker; none in classic chess.</summary>
         void OddsBadge(int sq, DuelOdds odds)
         {
+            if (!_s.Rules.DuelsEnabled) return;
             int pct = Mathf.RoundToInt(odds.Success * 100f);
             _board.Badge(sq, pct + "%", pct >= 60 ? "good" : pct >= 35 ? "even" : "bad");
         }
@@ -706,11 +709,11 @@ namespace PawnStorm.Game
                 _selected = -1;
                 _hover = -1;
                 _dialogs.HideTooltip();
-                Msg mate = _s.Match.MateWarning(move);
-                if (mate != null)
+                Msg risk = _s.Match.RiskWarning(move);
+                if (risk != null)
                 {
                     bool sure = await _dialogs.ConfirmDanger(L.T("dialog.risky_capture.title"),
-                        L.T(mate), L.T("action.attack"), L.T("action.cancel"), _life.Token);
+                        L.T(risk), L.T("action.attack"), L.T("action.cancel"), _life.Token);
                     if (!sure) return;
                 }
                 await _s.SubmitMove(move);
@@ -868,8 +871,14 @@ namespace PawnStorm.Game
         {
             string sound = L.T(_app.Sfx.Enabled ? "menu.sound_on" : "menu.sound_off");
             string coords = L.T(_board.ShowCoordinates ? "menu.coords_on" : "menu.coords_off");
-            int pick = await _dialogs.Choice(L.T("menu.title"), null, _life.Token,
-                L.T("menu.flip_board"), sound, coords, L.T("menu.export_pgn"), L.T("menu.duel_stats"), L.T("menu.exit_to_menu"), L.T("action.close"));
+            // Classic chess has no duel statistics; its menu skips that item.
+            bool duels = _s.Rules.DuelsEnabled;
+            var items = new List<string> { L.T("menu.flip_board"), sound, coords, L.T("menu.export_pgn") };
+            if (duels) items.Add(L.T("menu.duel_stats"));
+            items.Add(L.T("menu.exit_to_menu"));
+            items.Add(L.T("action.close"));
+            int pick = await _dialogs.Choice(L.T("menu.title"), null, _life.Token, items.ToArray());
+            if (!duels && pick >= 4) pick++;
             switch (pick)
             {
                 case 0: _flipped = !_flipped; Refresh(); break;
@@ -996,14 +1005,19 @@ namespace PawnStorm.Game
             {
                 await Ui.Delay(delay, _life.Token);
                 GameStatus st = _s.Match.Status;
-                string title = st.Reason == GameEndReason.OpponentLeft ? $"{UiText.Result(st)}\n{L.T("online.opponent_left")}" : UiText.Result(st);
+                string title = st.Reason switch
+                {
+                    GameEndReason.OpponentLeft => $"{UiText.Result(st)}\n{L.T("online.opponent_left")}",
+                    GameEndReason.FailedCaptureCheck => $"{UiText.Result(st)}\n{L.T("result.failed_capture_check")}",
+                    _ => UiText.Result(st)
+                };
                 // Online, a rematch needs both players: the button asks for it, or accepts the opponent's request.
                 OnlineSocial social = _online != null ? OnlineService.Instance.Social : null;
                 string rematch = social == null ? L.T("action.rematch")
                     : social.RematchAsked ? L.T("online.rematch_accept")
                     : social.RematchSent ? L.T("online.rematch_waiting")
                     : L.T("action.rematch");
-                pick = await _dialogs.Choice(title, null, DuelStatsElement(), _life.Token,
+                pick = await _dialogs.Choice(title, null, _s.Rules.DuelsEnabled ? DuelStatsElement() : null, _life.Token,
                     rematch, L.T("action.analysis"), L.T("menu.export_pgn"), L.T("menu.exit_to_menu"));
             }
             catch (OperationCanceledException) { return; }

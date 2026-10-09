@@ -33,6 +33,7 @@ namespace PawnStorm.Game.Tests
         {
             var s = new UserSettings { rules = RulePresets.Chaos(), sound = false, coordinates = false, timeControlIndex = 1 };
             s.rules.QueenPower = 12.5f;
+            s.rules.RiskyCapturePolicy = RiskyCapturePolicy.Allow;
             s.rules.MiniGameId = "hideseek";
             SettingsStore.Save(_path, s);
             s.rules.MiniGameId = "cards";
@@ -94,11 +95,16 @@ namespace PawnStorm.Game.Tests
         }
 
         [Test]
-        public void BeforeVersion3_OldWarnMateDefault_BecomesForbidCheck_ButAllowStays()
+        public void OldDefaultRiskyPolicies_BecomeLoseOnCheck_ButChoicesStay()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path));
+            // Version 2 default WarnMate → 3 default ForbidCheck → 4 default LoseOnCheck.
             File.WriteAllText(_path, "{\"version\":2,\"rules\":{\"RiskyCapturePolicy\":0}}");
-            Assert.AreEqual(RiskyCapturePolicy.ForbidCheck, SettingsStore.Load(_path, new RuleSet()).rules.RiskyCapturePolicy);
+            Assert.AreEqual(RiskyCapturePolicy.LoseOnCheck, SettingsStore.Load(_path, new RuleSet()).rules.RiskyCapturePolicy);
+            File.WriteAllText(_path, "{\"version\":3,\"rules\":{\"RiskyCapturePolicy\":2}}");
+            Assert.AreEqual(RiskyCapturePolicy.LoseOnCheck, SettingsStore.Load(_path, new RuleSet()).rules.RiskyCapturePolicy);
+            File.WriteAllText(_path, "{\"version\":4,\"rules\":{\"RiskyCapturePolicy\":2}}");
+            Assert.AreEqual(RiskyCapturePolicy.ForbidCheck, SettingsStore.Load(_path, new RuleSet()).rules.RiskyCapturePolicy, "chosen after the change");
             File.WriteAllText(_path, "{\"version\":2,\"rules\":{\"RiskyCapturePolicy\":1}}");
             Assert.AreEqual(RiskyCapturePolicy.Allow, SettingsStore.Load(_path, new RuleSet()).rules.RiskyCapturePolicy);
             File.WriteAllText(_path, "{\"version\":3,\"rules\":{\"RiskyCapturePolicy\":0}}");

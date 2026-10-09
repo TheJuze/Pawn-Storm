@@ -30,7 +30,7 @@ MonoBehaviour:
     IgnorePinsForSupport: 1
     MinChance: 0.05
     FailedAttackOutcome: 0
-    RiskyCapturePolicy: 2
+    RiskyCapturePolicy: 3
     CheckEscapeRule: 0
     MiniGameMode: 0
     MiniGameId: instant

@@ -1471,6 +1471,82 @@ MonoBehaviour:
     m_Key: chat.reactions
     m_Metadata:
       m_Items: []
+  - m_Id: 2737476132134912
+    m_Key: action.play
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729350656000
+    m_Key: menu.ai_level
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627520
+    m_Key: menu.risky
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627521
+    m_Key: menu.your_color
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627522
+    m_Key: result.failed_capture_check
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627523
+    m_Key: risky.allow
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627524
+    m_Key: risky.allow.desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627525
+    m_Key: risky.forbid_check
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627526
+    m_Key: risky.forbid_check.desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627527
+    m_Key: risky.lose_on_check
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627528
+    m_Key: risky.lose_on_check.desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627529
+    m_Key: risky.warn_mate
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627530
+    m_Key: risky.warn_mate.desc
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627531
+    m_Key: warn.lose_on_check
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627532
+    m_Key: warn.lose_on_check.generic
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4332699199201280
+    m_Key: history.counts_classic
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4332699232755712
+    m_Key: menu.rules
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4332699232755713
+    m_Key: menu.rules_chanchess
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4332699232755714
+    m_Key: menu.rules_classic
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

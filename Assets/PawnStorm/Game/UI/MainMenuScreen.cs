@@ -8,7 +8,9 @@ using UnityEngine.UIElements;
 namespace PawnStorm.Game
 {
     /// <summary>
-    /// Main menu: time control, game vs AI (colour, level), hot-seat game, online game (create / join by code), settings.
+    /// Main menu: game vs AI, hot-seat game, online game (create / join by code), settings. Each new game first opens
+    /// the game options window: rules (Chanchess or classic chess), time control, colour and AI level where the mode has
+    /// them, risky captures (Chanchess only).
     /// Layout: UI/MainMenu.uxml; the time-control chips come from <see cref="TimeControl.Presets"/>.
     /// </summary>
     public sealed class MainMenuScreen : IScreen
@@ -18,6 +20,8 @@ namespace PawnStorm.Game
         readonly CancellationTokenSource _life = new CancellationTokenSource();
         readonly GameInput _input = GameInput.Create();
         readonly ToggleButtonGroup _timeChips;
+        readonly VisualElement _setup, _colorSection, _levelSection, _riskySection;
+        readonly Label _riskyInfo;
         readonly VisualElement _custom;
         // Chip groups over TimeControl.CustomBaseSeconds / CustomIncrements, and the chosen indices.
         readonly ToggleButtonGroup _customBase, _customIncrement;
@@ -26,6 +30,18 @@ namespace PawnStorm.Game
         /// <summary>The time control kept when the custom-time window is cancelled.</summary>
         int _confirmed;
         const int Custom = -1;
+        RiskyCapturePolicy _risky;
+        /// <summary>Classic chess: every capture succeeds, no duels.</summary>
+        bool _classic;
+
+        /// <summary>The risky-capture chips in order, each with its translation key (+ ".desc" for its explanation).</summary>
+        static readonly (RiskyCapturePolicy policy, string key)[] RiskyOptions =
+        {
+            (RiskyCapturePolicy.LoseOnCheck, "risky.lose_on_check"),
+            (RiskyCapturePolicy.ForbidCheck, "risky.forbid_check"),
+            (RiskyCapturePolicy.WarnMate, "risky.warn_mate"),
+            (RiskyCapturePolicy.Allow, "risky.allow"),
+        };
 
         public VisualElement Root { get; }
 
@@ -38,8 +54,24 @@ namespace PawnStorm.Game
             overlay.pickingMode = PickingMode.Ignore;
             _dialogs = new Dialogs(overlay, app.Assets);
 
+            // The options live in the window a play button opens, not in the card.
+            _setup = Ui.Get<VisualElement>(Root, "game-setup");
+            _setup.RemoveFromHierarchy();
+            _colorSection = Ui.Get<VisualElement>(_setup, "color-section");
+            _levelSection = Ui.Get<VisualElement>(_setup, "level-section");
+            _riskySection = Ui.Get<VisualElement>(_setup, "risky-section");
+
+            // Rules chips in the layout: Chanchess, classic chess. Risky captures only exist with duels.
+            var rulesChips = Ui.Get<ToggleButtonGroup>(_setup, "rules-chips");
+            rulesChips.RegisterValueChangedCallback(e =>
+            {
+                int chip = Ui.SelectedChip(e.newValue);
+                if (chip >= 0) SelectClassic(rulesChips, chip == 1);
+            });
+            SelectClassic(rulesChips, app.Settings.classicChess);
+
             // Time chips: the presets, then "Custom" as the last chip; Custom opens a window with its fields.
-            _timeChips = Ui.Get<ToggleButtonGroup>(Root, "time-chips");
+            _timeChips = Ui.Get<ToggleButtonGroup>(_setup, "time-chips");
             foreach (TimeControl tc in TimeControl.Presets)
                 Ui.Btn(tc.IsUnlimited ? L.T("menu.no_clock") : tc.Name, null, "chip", _timeChips);
             Ui.Btn(L.T("menu.custom_time"), EditCustomTime, "chip", _timeChips);
@@ -58,14 +90,14 @@ namespace PawnStorm.Game
             _incrementIndex = StepChips(_customIncrement, TimeControl.CustomIncrements, s => s.ToString(), app.Settings.customIncrement, i => _incrementIndex = i);
 
             // Colour chips in the layout: white, black, random (= UserSettings.aiColor 0, 1, 2).
-            var colorChips = Ui.Get<ToggleButtonGroup>(Root, "color-chips");
+            var colorChips = Ui.Get<ToggleButtonGroup>(_setup, "color-chips");
             Ui.SelectChip(colorChips, Mathf.Clamp(app.Settings.aiColor, 0, 2));
             colorChips.RegisterValueChangedCallback(e =>
             {
                 int chip = Ui.SelectedChip(e.newValue);
                 if (chip >= 0) _app.Settings.aiColor = chip;
             });
-            var levelChips = Ui.Get<ToggleButtonGroup>(Root, "level-chips");
+            var levelChips = Ui.Get<ToggleButtonGroup>(_setup, "level-chips");
             int level = 1;
             foreach (VisualElement chip in levelChips.contentContainer.Children())
                 if (chip is Button b) b.text = L.T("menu.level", level++);
@@ -76,8 +108,19 @@ namespace PawnStorm.Game
                 if (chip >= 0) _app.Settings.aiLevel = chip + 1;
             });
 
-            Ui.OnClick(Root, "play-ai", StartVsAi);
-            Ui.OnClick(Root, "play-hotseat", StartHotSeat);
+            var riskyChips = Ui.Get<ToggleButtonGroup>(_setup, "risky-chips");
+            foreach (var option in RiskyOptions) Ui.Btn(L.T(option.key), null, "chip", riskyChips);
+            _riskyInfo = Ui.Get<Label>(_setup, "risky-info");
+            int risky = Array.FindIndex(RiskyOptions, o => o.policy == app.Settings.rules.RiskyCapturePolicy);
+            SelectRisky(riskyChips, Math.Max(0, risky));
+            riskyChips.RegisterValueChangedCallback(e =>
+            {
+                int chip = Ui.SelectedChip(e.newValue);
+                if (chip >= 0) SelectRisky(riskyChips, chip);
+            });
+
+            Ui.OnClick(Root, "play-ai", () => OpenSetup(GameMode.VsAI));
+            Ui.OnClick(Root, "play-hotseat", () => OpenSetup(GameMode.HotSeat));
             Ui.OnClick(Root, "play-online", OpenOnline);
             OnlineService.Instance.Failed += OnOnlineFailed;
             Ui.OnClick(Root, "history", _app.ShowHistory);
@@ -89,6 +132,52 @@ namespace PawnStorm.Game
 
             int saved = app.Settings.timeControlIndex;
             SelectTime(saved >= 0 && saved < TimeControl.Presets.Length ? saved : Custom);
+        }
+
+        void SelectClassic(ToggleButtonGroup chips, bool classic)
+        {
+            _classic = classic;
+            Ui.SelectChip(chips, classic ? 1 : 0);
+            _riskySection.style.display = classic ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
+        void SelectRisky(ToggleButtonGroup chips, int index)
+        {
+            _risky = RiskyOptions[index].policy;
+            Ui.SelectChip(chips, index);
+            _riskyInfo.text = L.T(RiskyOptions[index].key + ".desc");
+        }
+
+        /// <summary>
+        /// The game options window for <paramref name="mode"/>: time and risky captures always, colour for a game vs AI
+        /// or online, AI level for a game vs AI. Play (Create for online) starts the game; Cancel, Esc or a click
+        /// outside keeps the menu.
+        /// </summary>
+        async void OpenSetup(GameMode mode)
+        {
+            _colorSection.style.display = mode != GameMode.HotSeat ? DisplayStyle.Flex : DisplayStyle.None;
+            _levelSection.style.display = mode == GameMode.VsAI ? DisplayStyle.Flex : DisplayStyle.None;
+            string title = L.T(mode switch
+            {
+                GameMode.VsAI => "menu.play_vs_ai",
+                GameMode.HotSeat => "menu.play_hotseat",
+                _ => "menu.online_host",
+            });
+            string play = L.T(mode == GameMode.Online ? "menu.online_host" : "action.play");
+            int pick = await _dialogs.Choice(title, null, _setup, _life.Token, play, L.T("action.cancel"));
+            if (_life.IsCancellationRequested || pick != 0) return;
+            if (mode == GameMode.VsAI) StartVsAi();
+            else if (mode == GameMode.HotSeat) StartHotSeat();
+            else HostOnline();
+        }
+
+        /// <summary>The rules from Settings with the rules and risky-capture options of the window.</summary>
+        RuleSet GameRules()
+        {
+            RuleSet r = _app.CreateRules();
+            r.RiskyCapturePolicy = _risky;
+            r.DuelsEnabled = !_classic;
+            return r;
         }
 
         void SelectTime(int index)
@@ -139,24 +228,24 @@ namespace PawnStorm.Game
 
         void StartHotSeat()
         {
-            RememberTimeControl();
+            RememberChoices();
             _app.StartGame(new GameConfig
             {
                 Mode = GameMode.HotSeat,
                 TimeControl = SelectedTimeControl(),
-                Rules = _app.CreateRules(),
+                Rules = GameRules(),
             });
         }
 
         void StartVsAi()
         {
-            RememberTimeControl();
+            RememberChoices();
             Side human = ChosenColor();
             _app.StartGame(new GameConfig
             {
                 Mode = GameMode.VsAI,
                 TimeControl = SelectedTimeControl(),
-                Rules = _app.CreateRules(),
+                Rules = GameRules(),
                 HumanSide = human,
                 AiLevel = Mathf.Clamp(_app.Settings.aiLevel, 1, 3),
             });
@@ -172,7 +261,7 @@ namespace PawnStorm.Game
 
         void OnOnlineFailed(string key) => _dialogs.Toast(L.T(key), 6f);
 
-        /// <summary>The online window: create a game (time control and colour from the menu) or join one by its code.</summary>
+        /// <summary>The online window: create a game (then the game options window) or join one by its code.</summary>
         async void OpenOnline()
         {
             VisualElement content = Ui.El("online-choice");
@@ -208,7 +297,7 @@ namespace PawnStorm.Game
             await _dialogs.Choice(L.T("online.host_title"), L.T("online.choice_text"), content, close.Token, L.T("action.cancel"));
             close.Dispose();
             if (_life.IsCancellationRequested) return;
-            if (action == "host") HostOnline();
+            if (action == "host") OpenSetup(GameMode.Online);
             else if (action == "join") JoinOnline(field.value.Trim().ToUpperInvariant());
         }
 
@@ -218,14 +307,14 @@ namespace PawnStorm.Game
         /// </summary>
         async void HostOnline()
         {
-            RememberTimeControl();
+            RememberChoices();
             OnlineService net = OnlineService.Instance;
             net.LocalName = _app.PlayerName;
             TimeControl tc = SelectedTimeControl();
             Side mine = ChosenColor();
             var setup = new OnlineSetup
             {
-                rules = _app.CreateRules(),
+                rules = GameRules(),
                 initialSeconds = tc.InitialSeconds,
                 incrementSeconds = tc.IncrementSeconds,
                 hostSide = (int)mine,
@@ -337,15 +426,18 @@ namespace PawnStorm.Game
 #endif
         }
 
-        void RememberTimeControl()
+        /// <summary>Saves the window's choices (rules, time control, risky captures) for the next game.</summary>
+        void RememberChoices()
         {
+            _app.Settings.classicChess = _classic;
+            _app.Settings.rules.RiskyCapturePolicy = _risky;
             _app.Settings.timeControlIndex = _selected;
             _app.Settings.customSeconds = CustomSeconds;
             _app.Settings.customIncrement = CustomIncrement;
             _app.SaveSettings();
         }
 
-        /// <summary>Esc closes the custom-time window (as Cancel).</summary>
+        /// <summary>Esc closes the newest window (as Cancel).</summary>
         public void Tick()
         {
             if (_input != null && _input.Back.WasPressedThisFrame()) _dialogs.CloseTop();
