@@ -52,7 +52,7 @@ namespace PawnStorm.Core
             if (!m.IsCapture || !r.DuelsEnabled) return true;
             if (DuelMath.IsAutoSuccess(pos, m, r)) return true;
             if (inCheck && r.CheckEscapeRule == CheckEscapeRule.MustMoveAgain) return true;
-            if (r.RiskyCapturePolicy != RiskyCapturePolicy.ForbidCheck) return true; // WarnMate/Allow: the player decides
+            if (r.RiskyCapturePolicy != RiskyCapturePolicy.ForbidCheck) return true; // WarnMate/Allow/LoseOnCheck: the player decides
             return FailureIsSafe(pos, m, r);
         }
 
@@ -72,6 +72,17 @@ namespace PawnStorm.Core
             if (!m.IsCapture || !r.DuelsEnabled || DuelMath.IsAutoSuccess(pos, m, r)) return false;
             List<Move> retry = RetryExclusions(pos, m, r, excluded);
             return AnyFailure(pos, m, r, after => Attacks.InCheck(after, pos.SideToMove) && !HasClassicEscape(after, retry));
+        }
+
+        /// <summary>
+        /// LoseOnCheck: could a failure of <paramref name="m"/> pass the turn with the mover's king in check (and so lose
+        /// the game)? Never in check under MustMoveAgain: a failure there gives another go instead.
+        /// </summary>
+        public static bool FailureCanLose(Position pos, Move m, RuleSet r)
+        {
+            if (!m.IsCapture || !r.DuelsEnabled || DuelMath.IsAutoSuccess(pos, m, r)) return false;
+            if (r.CheckEscapeRule == CheckEscapeRule.MustMoveAgain && Attacks.InCheck(pos, pos.SideToMove)) return false;
+            return !FailureIsSafe(pos, m, r);
         }
 
         /// <summary>

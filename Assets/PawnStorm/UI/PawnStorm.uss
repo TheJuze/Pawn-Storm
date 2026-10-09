@@ -82,6 +82,12 @@
 .custom-tc-label { font-size: 18px; color: #999; margin-top: 4px; }
 .custom-tc .chip { min-width: 52px; }
 .menu-btn { margin-top: 8px; padding: 14px; font-size: 20px; }
+/* Game options window (time, colour, AI level, risky captures); the chosen risky option is explained below its chips. */
+.game-setup { width: 520px; max-width: 100%; margin-bottom: 8px; }
+.game-setup > .menu-section, .game-setup > * > .menu-section { margin-top: 10px; }
+/* A short chip row (colour, level) starts at the left like the time chips instead of the group's centring. */
+.game-setup .chips.unity-toggle-button-group { align-items: stretch; }
+.setup-info { font-size: 16px; white-space: normal; color: var(--text); margin: 2px 4px 0 4px; min-height: 40px; }
 
 /* ---------- online ---------- */
 .menu-btn.online { margin-top: 16px; }

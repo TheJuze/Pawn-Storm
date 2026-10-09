@@ -1,4 +1,4 @@
-# Pawn Storm: implementation plan
+# Chanchess (code name Pawn Storm): implementation plan
 
 Brief: `docs/SPEC.md`. This file covers the architecture, the folder structure and how ambiguous points of the brief are read.
 
@@ -14,6 +14,12 @@ Brief: `docs/SPEC.md`. This file covers the architecture, the folder structure a
   and such captures are highlighted orange. Mate = after the failure the attacker's king is in check and no move removes it.
   The brief's original strict rule ("forbidden if a failure gives check") remains as the `ForbidCheck` option; `Allow` gives no warnings.
   After a failure with check, the opponent moves, then the attacker must get out of check.
+- **Risky capture, "check = defeat" (user decision, 2026-10-05):** a fourth option `LoseOnCheck`, now the default: every capture
+  is allowed, but a failed duel (or a tie) that hands the move over with the attacker's own king in check loses the game at once
+  (`GameEndReason.FailedCaptureCheck`). Such captures are ringed orange and ask first, like `WarnMate`. In check under
+  `MustMoveAgain` a failure gives another go, so it never loses this way. The option is no longer a developer setting: it is
+  chosen per game in the game options window (with time control, colour and AI level) that every new game opens; presets
+  leave it alone. Settings files before version 4 with the old default `ForbidCheck` move to `LoseOnCheck`.
 - **Dice (user decision):** "Instant" uses a d(⌈final strength⌉+1) die, at least d2. The attacker rolls two and keeps
   the higher (advantage), the defender rolls one; the higher result wins. The minimum chance (`MinChance`, 5%) holds here too:
   if the weaker side's chance is lower, its die grows until the chance is ≥ MinChance. The rolls and the mini-game are recorded in

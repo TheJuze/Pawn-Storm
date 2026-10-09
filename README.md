@@ -1,10 +1,11 @@
-# Pawn Storm
+# Chanchess
 
 Chess where every capture is a duel. The attack's chance depends on piece strength, the daring of a weaker attacker,
 the resilience of a weaker defender, and support and pressure from nearby pieces. A mini-game decides the outcome
 (dice in the release build). By default the duel's winner takes the loser's square.
 
-- Two players on one device, or against the AI (3 levels).
+- Two players on one device, against the AI (3 levels), or online: one player creates a game, the other joins by code.
+- Classic chess as an option: the game options window switches duels off (every capture succeeds).
 - Full chess rules, a clock with presets and custom time control, takebacks, PGN export.
 - Any past duel can be reopened from the move history.
 - English and Russian.
@@ -27,6 +28,7 @@ Assets/PawnStorm/
   Game/          Unity layer: shows Core state and forwards input.
     UI/          Screens (AppRoot is the entry point), board, dialogs.
     MiniGames/   Duel mini-games (dice, hide-and-seek, wheel, cards).
+    Online/      Online play: Unity Multiplayer Services sessions over Relay (WSS), host migration.
     Config/      ScriptableObject configs and player settings (JSON in persistentDataPath).
   UI/            UXML screen layouts and styles (PawnStorm.uss); edit them in UI Builder.
   Localization/  strings.csv (source of truth for all text) and the Localization package tables.
@@ -65,6 +67,13 @@ Window ▸ General ▸ Test Runner ▸ EditMode ▸ Run All. From a terminal wit
 ## Building
 
 Profiles are in File ▸ Build Profiles. The main target is Web (WebGL); builds go to `build/` (not in git).
+
+- **Web - Desktop - Development**: for testing; no compression, development build.
+- **Web - Release**: what goes live. Brotli, hashed file names (safe long-term caching), managed stripping Medium,
+  code optimized for disk size with LTO (slow to build). Deploying it to the VPS: [docs/DEPLOY.md](docs/DEPLOY.md).
+
+Code names (`PawnStorm.*` assemblies, namespaces, the Pawn Storm menu) predate the game's name and stay as they are.
+
 The code already handles WebGL specifics: the AI runs on the main thread, localization loads asynchronously, and the
 Quit button is hidden in the browser.
 

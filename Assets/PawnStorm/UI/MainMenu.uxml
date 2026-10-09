@@ -1,7 +1,9 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
     <Style src="PawnStorm.uss" />
-    <!-- Main menu. Code (MainMenuScreen.cs) looks up: time-chips (filled from TimeControl.Presets), custom-tc (moved
-         into the "Custom" chip's window), custom-minutes, custom-increment (chips filled by code), color-chips (3 buttons: white, black, random), level-chips (3 buttons),
+    <!-- Main menu. Code (MainMenuScreen.cs) looks up: game-setup (moved into the window a play button opens), its
+         rules-chips (2 buttons: Chanchess, classic chess), time-chips (filled from TimeControl.Presets), color-section, color-chips (3 buttons: white, black, random),
+         level-section, level-chips (3 buttons), risky-section (hidden for classic chess), risky-chips (filled by code), risky-info; custom-tc (moved into the
+         "Custom" chip's window), custom-minutes, custom-increment (chips filled by code);
          play-ai, play-hotseat, play-online, history, how-to-play, settings, quit. -->
     <ui:VisualElement class="app menu-screen">
         <ui:VisualElement class="menu-card">
@@ -12,12 +14,81 @@
                 </Bindings>
             </ui:Label>
 
-            <ui:Label text="Time control" class="menu-section">
-                <Bindings>
-                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.time_control" />
-                </Bindings>
-            </ui:Label>
-            <ui:ToggleButtonGroup name="time-chips" class="chips" />
+            <!-- Game options window: opened by "Play vs AI", "Two players" and the online "Create a game"; the code hides
+                 the sections a mode does not use. -->
+            <ui:VisualElement name="game-setup" class="game-setup">
+                <ui:Label text="Rules" class="menu-section">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.rules" />
+                    </Bindings>
+                </ui:Label>
+                <ui:ToggleButtonGroup name="rules-chips" class="chips">
+                    <ui:Button text="Chanchess" class="chip">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.rules_chanchess" />
+                        </Bindings>
+                    </ui:Button>
+                    <ui:Button text="Classic chess" class="chip">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.rules_classic" />
+                        </Bindings>
+                    </ui:Button>
+                </ui:ToggleButtonGroup>
+                <ui:Label text="Time control" class="menu-section">
+                    <Bindings>
+                        <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.time_control" />
+                    </Bindings>
+                </ui:Label>
+                <ui:ToggleButtonGroup name="time-chips" class="chips" />
+                <ui:VisualElement name="color-section">
+                    <ui:Label text="Your colour" class="menu-section">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.your_color" />
+                        </Bindings>
+                    </ui:Label>
+                    <ui:ToggleButtonGroup name="color-chips" class="chips">
+                        <ui:Button text="White" class="chip">
+                            <Bindings>
+                                <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="side.white" />
+                            </Bindings>
+                        </ui:Button>
+                        <ui:Button text="Black" class="chip">
+                            <Bindings>
+                                <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="side.black" />
+                            </Bindings>
+                        </ui:Button>
+                        <ui:Button text="Random" class="chip">
+                            <Bindings>
+                                <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.random_color" />
+                            </Bindings>
+                        </ui:Button>
+                    </ui:ToggleButtonGroup>
+                </ui:VisualElement>
+                <ui:VisualElement name="level-section">
+                    <ui:Label text="AI level" class="menu-section">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.ai_level" />
+                        </Bindings>
+                    </ui:Label>
+                    <!-- Texts ("Level N") are set by code. -->
+                    <ui:ToggleButtonGroup name="level-chips" class="chips">
+                        <ui:Button text="Level 1" class="chip" />
+                        <ui:Button text="Level 2" class="chip" />
+                        <ui:Button text="Level 3" class="chip" />
+                    </ui:ToggleButtonGroup>
+                </ui:VisualElement>
+                <ui:VisualElement name="risky-section">
+                    <ui:Label text="Risky captures" class="menu-section">
+                        <Bindings>
+                            <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.risky" />
+                        </Bindings>
+                    </ui:Label>
+                    <ui:ToggleButtonGroup name="risky-chips" class="chips" />
+                    <!-- What the chosen option means: shown as text, since a phone has no hover for tooltips. -->
+                    <ui:Label name="risky-info" class="setup-info" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
             <!-- Custom time window: a chip per value; code fills the chips from TimeControl.CustomBaseSeconds / CustomIncrements. -->
             <ui:VisualElement name="custom-tc" class="custom-tc">
                 <ui:Label text="Minutes per side" class="custom-tc-label">
@@ -34,37 +105,6 @@
                 <ui:ToggleButtonGroup name="custom-increment" class="chips" />
             </ui:VisualElement>
 
-            <ui:Label text="Your colour and AI level" class="menu-section">
-                <Bindings>
-                    <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.vs_ai_section" />
-                </Bindings>
-            </ui:Label>
-            <ui:VisualElement class="chips">
-                <ui:ToggleButtonGroup name="color-chips" class="chips">
-                    <ui:Button text="White" class="chip">
-                        <Bindings>
-                            <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="side.white" />
-                        </Bindings>
-                    </ui:Button>
-                    <ui:Button text="Black" class="chip">
-                        <Bindings>
-                            <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="side.black" />
-                        </Bindings>
-                    </ui:Button>
-                    <ui:Button text="Random" class="chip">
-                        <Bindings>
-                            <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.random_color" />
-                        </Bindings>
-                    </ui:Button>
-                </ui:ToggleButtonGroup>
-                <!-- Texts ("Level N") are set by code. -->
-                <ui:ToggleButtonGroup name="level-chips" class="chips">
-                    <ui:Button text="Level 1" class="chip" />
-                    <ui:Button text="Level 2" class="chip" />
-                    <ui:Button text="Level 3" class="chip" />
-                </ui:ToggleButtonGroup>
-            </ui:VisualElement>
-
             <ui:Button name="play-ai" text="Play vs AI" class="btn primary menu-btn">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.play_vs_ai" />
@@ -76,7 +116,7 @@
                 </Bindings>
             </ui:Button>
 
-            <!-- Online: a window to create a game (time control and colour from above) or join one by code. -->
+            <!-- Online: a window to create a game (then the game options window) or join one by code. -->
             <ui:Button name="play-online" text="Play online" class="btn online menu-btn">
                 <Bindings>
                     <UnityEngine.Localization.LocalizedString property="text" table="PawnStorm" entry="menu.play_online" />

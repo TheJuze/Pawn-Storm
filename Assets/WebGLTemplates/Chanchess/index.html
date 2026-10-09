@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="description" content="Chanchess: chess where every capture is a duel. Play against the AI, a friend on one device, or online.">
+    <meta name="theme-color" content="#161512">
+    <title>{{{ PRODUCT_NAME }}}</title>
+    <link rel="icon" type="image/png" href="TemplateData/favicon.png">
+    <link rel="apple-touch-icon" href="TemplateData/apple-touch-icon.png">
+    <link rel="stylesheet" href="TemplateData/style.css">
+#if DEVELOPMENT_PLAYER
+    <script src="<<<TemplateData/profiler.js>>>"></script>
+#endif
+  </head>
+  <body>
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loading">
+      <img src="TemplateData/knight.png" alt="">
+      <div id="loading-title">{{{ PRODUCT_NAME }}}</div>
+      <div id="progress"><div id="progress-full"></div></div>
+    </div>
+    <div id="banner"></div>
+    <script>
+      const canvas = document.querySelector("#unity-canvas");
+      const loading = document.querySelector("#loading");
+      const progressFull = document.querySelector("#progress-full");
+      const banner = document.querySelector("#banner");
+
+      // Unity's warnings fade after 5 s; an error stays.
+      function showBanner(msg, type) {
+        const div = document.createElement("div");
+        div.className = type === "error" ? "error" : "warning";
+        div.textContent = msg;
+        banner.appendChild(div);
+        if (type !== "error") setTimeout(() => div.remove(), 5000);
+      }
+
+      const buildUrl = "Build";
+      const config = {
+        arguments: [],
+#if PROGRESSIVE_ASSET_LOADING
+        primaryDataUrls: {{{ JSON.stringify(PRIMARY_DATA_FILES) }}},
+        secondaryDataUrls: {{{ JSON.stringify(SECONDARY_DATA_FILES) }}},
+#else
+        dataUrl: buildUrl + "/{{{ DATA_FILENAME }}}",
+#endif
+        frameworkUrl: buildUrl + "/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_WASM
+        codeUrl: buildUrl + "/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+        symbolsUrl: buildUrl + "/{{{ SYMBOLS_FILENAME }}}",
+#endif
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        showBanner: showBanner,
+        // Settings and game history are files in persistentDataPath; without this they never reach IndexedDB
+        // and are gone after a reload.
+        autoSyncPersistentDataPath: true,
+      };
+
+      const script = document.createElement("script");
+      script.src = buildUrl + "/{{{ LOADER_FILENAME }}}";
+      script.onload = () => {
+        createUnityInstance(canvas, config, (p) => {
+          progressFull.style.width = 100 * p + "%";
+        }).then(() => {
+          loading.remove();
+        }).catch((message) => {
+          loading.remove();
+          showBanner(message, "error");
+        });
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>

@@ -76,12 +76,19 @@ namespace PawnStorm.Core
         public DuelBreakdown Preview(Move m) => DuelMath.Compute(_pos, m, Rules);
 
         /// <summary>
-        /// Under RiskyCapturePolicy.WarnMate: text for the "you would be mated if this fails" warning, else null.
+        /// Text for the "are you sure?" warning before a risky capture, else null: under RiskyCapturePolicy.WarnMate
+        /// "you would be mated if this fails", under LoseOnCheck "you would lose the game if this fails".
         /// </summary>
-        public Msg MateWarning(Move m) =>
-            Rules.RiskyCapturePolicy == RiskyCapturePolicy.WarnMate && IsLegal(m)
-                ? LegalityExplainer.MateWarning(_pos, m, Rules, _excluded)
-                : null;
+        public Msg RiskWarning(Move m)
+        {
+            if (!IsLegal(m)) return null;
+            return Rules.RiskyCapturePolicy switch
+            {
+                RiskyCapturePolicy.WarnMate => LegalityExplainer.MateWarning(_pos, m, Rules, _excluded),
+                RiskyCapturePolicy.LoseOnCheck => LegalityExplainer.LossWarning(_pos, m, Rules),
+                _ => null
+            };
+        }
 
         public bool DefenderWouldPromote(Move m) => NeedsDuel(m) && DuelApplier.DefenderWouldPromote(_pos, m, Rules);
 
@@ -134,6 +141,10 @@ namespace PawnStorm.Core
             }
 
             Refresh(t.TurnPassed);
+            // LoseOnCheck: a capture that failed and handed the move over with the attacker's king in check loses.
+            if (t.Verdict != DuelVerdict.Success && t.TurnPassed && Rules.RiskyCapturePolicy == RiskyCapturePolicy.LoseOnCheck
+                && Attacks.InCheck(_pos, t.MoverSide))
+                Finish(GameStatus.Win(t.MoverSide.Opponent(), GameEndReason.FailedCaptureCheck));
             t.HashAfter = _pos.Hash;
             t.StatusAfter = Status;
             return t;

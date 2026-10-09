@@ -18,6 +18,8 @@ namespace PawnStorm.Core
         Aborted,
         /// <summary>Online: the opponent lost the connection and did not come back in time.</summary>
         OpponentLeft,
+        /// <summary>RiskyCapturePolicy.LoseOnCheck: a failed capture left the attacker's own king in check.</summary>
+        FailedCaptureCheck,
     }
 
     public readonly struct GameStatus

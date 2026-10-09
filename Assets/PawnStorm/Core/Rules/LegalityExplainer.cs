@@ -53,6 +53,18 @@ namespace PawnStorm.Core
                    ?? new Msg("fail.generic.mate");
         }
 
+        /// <summary>
+        /// LoseOnCheck: warning text if a failure of this (legal) capture could leave the mover's king in check and so
+        /// lose the game, e.g. "If the duel fails you lose the game: the pawn from e5 will take d4 and check your king."
+        /// </summary>
+        public static Msg LossWarning(Position pos, Move m, RuleSet r)
+        {
+            if (!LegalMoves.FailureCanLose(pos, m, r)) return null;
+            Side us = pos.SideToMove;
+            Msg reason = FirstFailure(pos, m, r, after => Attacks.InCheck(after, us), strict: true);
+            return reason != null ? new Msg("warn.lose_on_check", reason) : new Msg("warn.lose_on_check.generic");
+        }
+
         static Msg FirstFailure(Position pos, Move m, RuleSet r, System.Func<Position, bool> test, bool strict)
         {
             Piece attacker = pos[m.From];

@@ -7,11 +7,12 @@ namespace PawnStorm.Core
     public enum FailedAttackOutcome { WinnerTakesSquare, Bounce, AttackerDies, Wounded }
 
     /// <summary>
-    /// What a capture may risk if its duel fails. ForbidCheck (default): a failure must not even check the attacker, so a
-    /// lost duel never leaves a king attacked on the opponent's move. WarnMate: anything, but the UI asks for
-    /// confirmation when a failure could checkmate the attacker. Allow: anything, no warning.
+    /// What a capture may risk if its duel fails. LoseOnCheck (default): anything, but a failure that leaves the
+    /// attacker's king in check loses the game at once (the UI asks for confirmation). ForbidCheck: a failure must not
+    /// even check the attacker. WarnMate: anything, but the UI asks for confirmation when a failure could checkmate the
+    /// attacker. Allow: anything, no warning.
     /// </summary>
-    public enum RiskyCapturePolicy { WarnMate = 0, Allow = 1, ForbidCheck = 2 }
+    public enum RiskyCapturePolicy { WarnMate = 0, Allow = 1, ForbidCheck = 2, LoseOnCheck = 3 }
 
     public enum CheckEscapeRule { AutoSuccess, MustMoveAgain }
 
@@ -50,7 +51,7 @@ namespace PawnStorm.Core
         public float MinChance = 0.05f;
 
         public FailedAttackOutcome FailedAttackOutcome = FailedAttackOutcome.WinnerTakesSquare;
-        public RiskyCapturePolicy RiskyCapturePolicy = RiskyCapturePolicy.ForbidCheck;
+        public RiskyCapturePolicy RiskyCapturePolicy = RiskyCapturePolicy.LoseOnCheck;
         public CheckEscapeRule CheckEscapeRule = CheckEscapeRule.AutoSuccess;
 
         public MiniGameMode MiniGameMode = MiniGameMode.Specific;
@@ -106,7 +107,7 @@ namespace PawnStorm.Core
             if (TakebackLimitVsAI < -1) TakebackLimitVsAI = -1;
             SupportMode = Defined(SupportMode, SupportMode.Proportional);
             FailedAttackOutcome = Defined(FailedAttackOutcome, FailedAttackOutcome.WinnerTakesSquare);
-            RiskyCapturePolicy = Defined(RiskyCapturePolicy, RiskyCapturePolicy.ForbidCheck);
+            RiskyCapturePolicy = Defined(RiskyCapturePolicy, RiskyCapturePolicy.LoseOnCheck);
             CheckEscapeRule = Defined(CheckEscapeRule, CheckEscapeRule.AutoSuccess);
             MiniGameMode = Defined(MiniGameMode, MiniGameMode.Specific);
             ClockDuringDuel = Defined(ClockDuringDuel, ClockDuringDuel.Paused);
@@ -170,7 +171,6 @@ namespace PawnStorm.Core
             var r = new RuleSet();
             r.UnderdogK = 1f;
             r.MiniGameMode = MiniGameMode.RandomEachDuel;
-            r.RiskyCapturePolicy = RiskyCapturePolicy.Allow;
             return r;
         }
 

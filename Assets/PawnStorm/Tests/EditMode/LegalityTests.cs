@@ -14,6 +14,8 @@ namespace PawnStorm.Core.Tests
         const string PinnedAttacker = "k3r3/8/8/8/8/8/4R3/4K3 w - - 0 1";
         // Failed Nxd4 under WinnerTakesSquare puts the queen on f3, checking Kh1 via g2.
         const string RelocationChecks = "k7/8/8/8/3q4/5N2/8/7K w - - 0 1";
+        // The same with a pawn each, so a successful capture is no dead draw.
+        const string RelocationChecksWithPawns = "k7/7p/8/8/3q4/5N2/P7/7K w - - 0 1";
 
         [TestCase(FailedAttackOutcome.WinnerTakesSquare, false)]
         [TestCase(FailedAttackOutcome.AttackerDies, false)]
@@ -35,13 +37,53 @@ namespace PawnStorm.Core.Tests
 
         static RuleSet WarnMate => new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.WarnMate };
 
+        static RuleSet Strict => new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.ForbidCheck };
+
         [Test]
-        public void Default_ForbidsCaptureWhoseFailureChecks()
+        public void ForbidCheck_ForbidsCaptureWhoseFailureChecks()
         {
             // A lost duel must never leave the attacker's king attacked on the opponent's move.
-            Assert.AreEqual(RiskyCapturePolicy.ForbidCheck, new RuleSet().RiskyCapturePolicy);
-            Assert.IsFalse(Has(NewMatch(RelocationChecks, new RuleSet()), "f3d4"));
-            Assert.IsFalse(Has(NewMatch(PinnedAttacker, new RuleSet()), "e2e8"));
+            Assert.IsFalse(Has(NewMatch(RelocationChecks, Strict), "f3d4"));
+            Assert.IsFalse(Has(NewMatch(PinnedAttacker, Strict), "e2e8"));
+        }
+
+        [Test]
+        public void Default_LoseOnCheck_RiskyCaptureAllowedWithWarning_FailureLosesTheGame()
+        {
+            Assert.AreEqual(RiskyCapturePolicy.LoseOnCheck, new RuleSet().RiskyCapturePolicy);
+            var m = NewMatch(RelocationChecksWithPawns, new RuleSet());
+            Assert.IsTrue(Has(m, "f3d4"));
+            Assert.AreEqual("warn.lose_on_check", m.RiskWarning(M(m, "f3d4")).Key);
+            Assert.IsNull(m.RiskWarning(M(NewMatch(RelocationChecksWithPawns, new RuleSet()), "h1h2")), "a quiet move is no risk");
+
+            m.Play(M(m, "f3d4"), DuelVerdict.Fail);
+            Assert.AreEqual(GameResult.BlackWins, m.Status.Result);
+            Assert.AreEqual(GameEndReason.FailedCaptureCheck, m.Status.Reason);
+            Assert.AreEqual(0, m.LegalMoves.Count);
+        }
+
+        [Test]
+        public void LoseOnCheck_SuccessOrSafeFailure_GameGoesOn()
+        {
+            var won = NewMatch(RelocationChecksWithPawns, new RuleSet());
+            won.Play(M(won, "f3d4"), DuelVerdict.Success);
+            Assert.IsFalse(won.Status.IsOver);
+
+            // Bounce: the knight stays on f3 and the queen on d4, so a failure checks nothing: no warning, no loss.
+            var bounce = NewMatch(RelocationChecksWithPawns, new RuleSet { FailedAttackOutcome = FailedAttackOutcome.Bounce });
+            Assert.IsNull(bounce.RiskWarning(M(bounce, "f3d4")));
+            bounce.Play(M(bounce, "f3d4"), DuelVerdict.Fail);
+            Assert.IsFalse(bounce.Status.IsOver);
+        }
+
+        [Test]
+        public void LoseOnCheck_AiCountsTheLoss()
+        {
+            Position pos = Fen.Parse(RelocationChecks);
+            Move nxd4 = M(NewMatch(RelocationChecks, new RuleSet()), "f3d4");
+            float lose = new AiPlayer(new RuleSet(), 1, new SeededRandom(1)).MoveValue(pos, nxd4, 1);
+            float allow = new AiPlayer(new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.Allow }, 1, new SeededRandom(1)).MoveValue(pos, nxd4, 1);
+            Assert.Less(lose, allow - 10f);
         }
 
         [Test]
@@ -50,17 +92,17 @@ namespace PawnStorm.Core.Tests
             // Failed Nxd4 puts the queen on f3 with check, but Kg1 escapes: legal, no warning.
             var check = NewMatch(RelocationChecks, WarnMate);
             Assert.IsTrue(Has(check, "f3d4"));
-            Assert.IsNull(check.MateWarning(M(check, "f3d4")));
+            Assert.IsNull(check.RiskWarning(M(check, "f3d4")));
             // Pinned rook: failed Rxe8 puts the black rook on e2 with check; the king escapes: legal, no warning.
             var pinned = NewMatch(PinnedAttacker, WarnMate);
-            Assert.IsNull(pinned.MateWarning(M(pinned, "e2e8")));
+            Assert.IsNull(pinned.RiskWarning(M(pinned, "e2e8")));
             // Failed Rxf8 relocates the rook to f1: back-rank mate — still legal, but the player is warned.
             var mate = NewMatch("k4r2/8/8/8/8/8/6PP/5R1K w - - 0 1", WarnMate);
             Assert.IsTrue(Has(mate, "f1f8"));
-            StringAssert.Contains("mate", MsgTestUtil.Flat(mate.MateWarning(M(mate, "f1f8"))));
+            StringAssert.Contains("mate", MsgTestUtil.Flat(mate.RiskWarning(M(mate, "f1f8"))));
             // No warnings under Allow.
             var allow = NewMatch("k4r2/8/8/8/8/8/6PP/5R1K w - - 0 1", new RuleSet { RiskyCapturePolicy = RiskyCapturePolicy.Allow });
-            Assert.IsNull(allow.MateWarning(M(allow, "f1f8")));
+            Assert.IsNull(allow.RiskWarning(M(allow, "f1f8")));
         }
 
         [Test]
@@ -70,7 +112,7 @@ namespace PawnStorm.Core.Tests
             // rook g8 + bishop f4 cover every flight square: mate. Codex's scenario for the old Forbid rule.
             var r = new RuleSet { CheckEscapeRule = CheckEscapeRule.MustMoveAgain, FailedAttackOutcome = FailedAttackOutcome.AttackerDies, RiskyCapturePolicy = RiskyCapturePolicy.WarnMate };
             var m = NewMatch("k5r1/8/8/8/5b2/8/5n2/5R1K w - - 0 1", r);
-            Assert.IsNotNull(m.MateWarning(M(m, "f1f2")));
+            Assert.IsNotNull(m.RiskWarning(M(m, "f1f2")));
         }
 
         [Test]
@@ -274,7 +316,7 @@ namespace PawnStorm.Core.Tests
             var r = new RuleSet { CheckEscapeRule = CheckEscapeRule.MustMoveAgain, FailedAttackOutcome = FailedAttackOutcome.Bounce, MiniGameId = WheelResolver.IdValue, RiskyCapturePolicy = RiskyCapturePolicy.WarnMate };
             var m = new Match(r, Fen.Parse("k5r1/8/8/8/5b2/8/5n2/5R1K w - - 0 1"));
             Move rxf2 = m.LegalMoves.Single(x => x.ToUci() == "f1f2");
-            Assert.IsNotNull(m.MateWarning(rxf2));
+            Assert.IsNotNull(m.RiskWarning(rxf2));
         }
     }
 }

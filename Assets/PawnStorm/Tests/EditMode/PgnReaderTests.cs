@@ -105,6 +105,24 @@ namespace PawnStorm.Core.Tests
         }
 
         [Test]
+        public void ClassicGame_IsWrittenAsStandardPgn_AndReadsBackAsClassic()
+        {
+            var g = new GameRecord(new RuleSet { DuelsEnabled = false });
+            Play(g, "e2e4");
+            Play(g, "d7d5");
+            Play(g, "e4d5");
+
+            string pgn = Pgn.Write(g);
+            StringAssert.DoesNotContain("[Variant", pgn);
+            StringAssert.DoesNotContain("PS_DuelsEnabled", pgn);
+            StringAssert.Contains("[Event \"Classic chess\"]", pgn);
+            PgnGame back = PgnReader.Read(pgn);
+            Assert.IsTrue(back.IsClassic);
+            Assert.IsFalse(back.Record.Rules.DuelsEnabled);
+            CollectionAssert.AreEqual(Fens(g), Fens(back.Record));
+        }
+
+        [Test]
         public void ExactOddsAndReplayedFlag_SurviveTheRoundTrip()
         {
             var g = new GameRecord(new RuleSet());

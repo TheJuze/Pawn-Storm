@@ -44,7 +44,8 @@ namespace PawnStorm.Game
             Ui.Lbl($"{date} · {TimeName(g.TimeControl)}", "history-meta", middle).pickingMode = PickingMode.Ignore;
 
             int moves = (g.PlyCount + 1) / 2;
-            Ui.Lbl(L.T("history.counts", moves, g.DuelCount), "history-counts", row).pickingMode = PickingMode.Ignore;
+            string counts = g.IsClassic ? L.T("history.counts_classic", moves) : L.T("history.counts", moves, g.DuelCount);
+            Ui.Lbl(counts, "history-counts", row).pickingMode = PickingMode.Ignore;
             return row;
         }
 

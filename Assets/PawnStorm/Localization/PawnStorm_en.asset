@@ -243,7 +243,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192691
-    m_Localized: if the duel fails, {0} from {1} will die and expose your king to check.
+    m_Localized: If the duel fails, {0} from {1} will die and expose your king to check.
     m_Metadata:
       m_Items: []
   - m_Id: 846192692
@@ -291,7 +291,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192703
-    m_Localized: '{0} from {1} will take {2} and check your king.'
+    m_Localized: If the duel fails, {0} from {1} will take {2} and check your king.
     m_Metadata:
       m_Items: []
   - m_Id: 846192704
@@ -303,7 +303,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192706
-    m_Localized: '{0} from {1} will take {2}, promote to {3} and check your king.'
+    m_Localized: If the duel fails, {0} from {1} will take {2}, promote to {3} and check your king.
     m_Metadata:
       m_Items: []
   - m_Id: 846192707
@@ -311,7 +311,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192708
-    m_Localized: if the duel ties, {0} from {1} will die along with its opponent and expose your king to check.
+    m_Localized: If the duel ties, {0} from {1} will die along with its opponent and expose your king to check.
     m_Metadata:
       m_Items: []
   - m_Id: 846192709
@@ -405,7 +405,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 846192731
-    m_Localized: "{0} Risky captures are forbidden (Settings \u2192 \"Risky capture\")."
+    m_Localized: "{0} Risky captures are forbidden in this game (game options \u2192 \"Risky captures\")."
     m_Metadata:
       m_Items: []
   - m_Id: 846192732
@@ -1087,7 +1087,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 545114148560896
-    m_Localized: 'Chaos: a big bonus for the weaker piece and no risk warnings.'
+    m_Localized: 'Chaos: a big bonus for the weaker piece.'
     m_Metadata:
       m_Items: []
   - m_Id: 545114148560897
@@ -1484,6 +1484,82 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 1780572681658368
     m_Localized: Reactions
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737476132134912
+    m_Localized: Play
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729350656000
+    m_Localized: AI level
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627520
+    m_Localized: Risky captures
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627521
+    m_Localized: Your colour
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627522
+    m_Localized: A failed capture left the king in check.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627523
+    m_Localized: No limits
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627524
+    m_Localized: Any capture is allowed, with no warnings. If a failure leaves your king in check, you must get out of it on your next move.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627525
+    m_Localized: Forbidden
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627526
+    m_Localized: A capture is not allowed if losing its duel could put your king in check. Such targets are ringed in red.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627527
+    m_Localized: Check = defeat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627528
+    m_Localized: Any capture is allowed, but if its duel fails and your king is left in check, you lose the game. Such captures are ringed in orange and ask before attacking.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627529
+    m_Localized: Warn of mate
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627530
+    m_Localized: Any capture is allowed. If losing its duel could get you checkmated, the capture is ringed in orange and asks before attacking.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627531
+    m_Localized: '{0} Then you lose the game.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 2737729371627532
+    m_Localized: If the duel fails, your king will be in check and you lose the game.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4332699199201280
+    m_Localized: "moves: {0} \xB7 classic chess"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4332699232755712
+    m_Localized: Rules
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4332699232755713
+    m_Localized: Chanchess
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4332699232755714
+    m_Localized: Classic chess
     m_Metadata:
       m_Items: []
   references:
